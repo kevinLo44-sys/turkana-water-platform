@@ -6,3 +6,6 @@ dev-dist
 .vite
 coverage
 *.tsbuildinfo
+test-results
+playwright-report
+blob-report

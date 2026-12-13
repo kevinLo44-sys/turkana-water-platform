@@ -174,7 +174,7 @@ export function MorePage() {
           <button type="button" className="btn btn-ghost" onClick={() => productionFile.current?.click()}>Import production</button>
           <button type="button" className="btn btn-ghost" onClick={() => permitFile.current?.click()}>Import permits</button>
         </div>
-        <input ref={productionFile} hidden type="file" accept=".csv,text/csv" onChange={(event) => void onTable(event, 'production')} />
+        <input ref={productionFile} data-testid="import-production" hidden type="file" accept=".csv,text/csv" onChange={(event) => void onTable(event, 'production')} />
         <input ref={permitFile} hidden type="file" accept=".csv,text/csv" onChange={(event) => void onTable(event, 'permits')} />
         {issues.length > 0 ? (
           <div className="table-wrap">

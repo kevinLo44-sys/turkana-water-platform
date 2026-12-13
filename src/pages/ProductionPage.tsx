@@ -5,6 +5,8 @@ import { removeProduction, saveProduction } from '../db/actions';
 import { nairobiMonth, nairobiToday } from '../domain/dates';
 import { duplicateLogId, validateProduction, volumeFromMeter } from '../domain/production';
 import { useTitle } from '../hooks/useTitle';
+import { useLocale } from '../i18n/useLocale';
+import type { MessageKey } from '../i18n/messages';
 import { ENERGY_LABEL } from '../labels';
 import { formatDate, formatHours, formatM3, formatNumber, parseOptionalNumber } from '../lib/format';
 import type { EnergySource, ProductionLog } from '../types';
@@ -17,6 +19,7 @@ export function ProductionPage() {
   const [editing, setEditing] = useState<ProductionLog | null>(null);
   const [creating, setCreating] = useState(false);
   const [message, setMessage] = useState('');
+  const { t } = useLocale();
   useTitle('Production');
 
   const sources = useMemo(() => (assets ?? []).filter((asset) => asset.type === 'borehole').sort((a, b) => a.name.localeCompare(b.name, 'en-GB')), [assets]);
@@ -30,41 +33,41 @@ export function ProductionPage() {
   const hours = visible.map((log) => log.pumpHours).filter((value): value is number => value != null);
   const meanHours = hours.length ? hours.reduce((sum, value) => sum + value, 0) / hours.length : null;
 
-  if (!logs || !assets) return <p className="muted">Loading the production log…</p>;
+  if (!logs || !assets) return <p className="muted">{t('prod.loading')}</p>;
 
-  const nameOf = (id: string) => assets.find((asset) => asset.id === id)?.name ?? 'Unknown source';
+  const nameOf = (id: string) => assets.find((asset) => asset.id === id)?.name ?? t('prod.unknown');
 
   return (
     <div className="page" data-testid="production">
       <div className="page-head">
         <div>
-          <h1>Production log</h1>
-          <p className="muted">Daily abstraction for each borehole. Pump hours stand in for hours of supply.</p>
+          <h1>{t('prod.title')}</h1>
+          <p className="muted">{t('prod.lead')}</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => { setCreating(true); setEditing(null); }}>
-          Add reading
+          {t('prod.add')}
         </button>
       </div>
       <div className="stat-grid">
         <article className="stat">
-          <p className="stat-label">Abstracted this view</p>
+          <p className="stat-label">{t('prod.abstracted')}</p>
           <p className="stat-value">{formatM3(monthTotal)}</p>
         </article>
         <article className="stat">
-          <p className="stat-label">Mean pump hours</p>
+          <p className="stat-label">{t('prod.meanHours')}</p>
           <p className="stat-value">{meanHours == null ? '—' : formatNumber(meanHours, 1)}</p>
-          <p className="stat-detail">Hours in the readings shown</p>
+          <p className="stat-detail">{t('prod.hoursDetail')}</p>
         </article>
       </div>
       <div className="form-grid">
         <label className="field">
-          <span>Month</span>
+          <span>{t('prod.month')}</span>
           <input type="month" value={month} onChange={(event) => setMonth(event.target.value)} />
         </label>
         <label className="field">
-          <span>Source</span>
+          <span>{t('prod.source')}</span>
           <select value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
-            <option value="all">All boreholes</option>
+            <option value="all">{t('prod.all')}</option>
             {sources.map((source) => (
               <option key={source.id} value={source.id}>{source.name}</option>
             ))}
@@ -82,7 +85,7 @@ export function ProductionPage() {
             await saveProduction(log);
             setCreating(false);
             setEditing(null);
-            setMessage('Reading saved on this device.');
+            setMessage(t('prod.saved'));
           }}
         />
       ) : null}
@@ -90,11 +93,11 @@ export function ProductionPage() {
         <table>
           <thead>
             <tr>
-              <th>Date</th>
-              <th>Source</th>
-              <th className="num">Volume</th>
-              <th className="num">Hours</th>
-              <th>Energy</th>
+              <th>{t('prod.date')}</th>
+              <th>{t('prod.source')}</th>
+              <th className="num">{t('prod.volume')}</th>
+              <th className="num">{t('prod.hours')}</th>
+              <th>{t('prod.energy')}</th>
               <th></th>
             </tr>
           </thead>
@@ -105,10 +108,10 @@ export function ProductionPage() {
                 <td>{nameOf(log.sourceId)}</td>
                 <td className="num">{formatM3(log.volumeM3)}</td>
                 <td className="num">{formatHours(log.pumpHours)}</td>
-                <td>{ENERGY_LABEL[log.energySource]}</td>
+                <td>{t(`energy.${log.energySource}` as MessageKey)}</td>
                 <td>
                   <button type="button" className="btn btn-ghost btn-small" onClick={() => { setEditing(log); setCreating(false); }}>
-                    Edit
+                    {t('action.edit')}
                   </button>
                 </td>
               </tr>
@@ -116,7 +119,7 @@ export function ProductionPage() {
           </tbody>
         </table>
       </div>
-      {visible.length === 0 ? <p className="empty">No readings for this month.</p> : null}
+      {visible.length === 0 ? <p className="empty">{t('prod.empty')}</p> : null}
       {message ? <p className="toast" role="status">{message}</p> : null}
     </div>
   );
@@ -147,6 +150,7 @@ function ReadingForm({
   const [notes, setNotes] = useState(log?.notes ?? '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const { t } = useLocale();
 
   const previous = logs
     .filter((item) => item.sourceId === sourceId && item.date < date && item.meterReadingM3 != null && item.id !== log?.id)
@@ -198,10 +202,10 @@ function ReadingForm({
           .finally(() => setBusy(false));
       }}
     >
-      <h2>{log ? 'Edit reading' : 'New reading'}</h2>
+      <h2>{log ? t('prod.edit') : t('prod.new')}</h2>
       <div className="form-grid">
         <label className="field">
-          <span>Borehole</span>
+          <span>{t('prod.borehole')}</span>
           <select value={sourceId} onChange={(event) => setSourceId(event.target.value)}>
             {sources.map((source) => (
               <option key={source.id} value={source.id}>{source.name}</option>
@@ -209,35 +213,35 @@ function ReadingForm({
           </select>
         </label>
         <label className="field">
-          <span>Date</span>
+          <span>{t('prod.date')}</span>
           <input type="date" value={date} onChange={(event) => setDate(event.target.value)} required />
         </label>
         <label className="field">
-          <span>Meter reading (m³)</span>
+          <span>{t('prod.meter')}</span>
           <input inputMode="decimal" value={meter} onChange={(event) => setMeter(event.target.value)} />
         </label>
         <label className="field">
-          <span>Volume abstracted (m³)</span>
+          <span>{t('prod.volumeAbstracted')}</span>
           <input inputMode="decimal" value={volume} onChange={(event) => setVolume(event.target.value)} required />
         </label>
         <label className="field">
-          <span>Pump hours</span>
+          <span>{t('prod.pumpHours')}</span>
           <input inputMode="decimal" value={hours} onChange={(event) => setHours(event.target.value)} />
         </label>
         <label className="field">
-          <span>Water level (m)</span>
-          <input inputMode="decimal" value={level} onChange={(event) => setLevel(event.target.value)} placeholder="Leave blank if there is no dip reading" />
+          <span>{t('prod.level')}</span>
+          <input inputMode="decimal" value={level} onChange={(event) => setLevel(event.target.value)} placeholder={t('prod.levelHint')} />
         </label>
         <label className="field">
-          <span>Energy source</span>
+          <span>{t('prod.energySource')}</span>
           <select value={energy} onChange={(event) => setEnergy(event.target.value as EnergySource)}>
             {(Object.keys(ENERGY_LABEL) as EnergySource[]).map((item) => (
-              <option key={item} value={item}>{ENERGY_LABEL[item]}</option>
+              <option key={item} value={item}>{t(`energy.${item}` as MessageKey)}</option>
             ))}
           </select>
         </label>
         <label className="field wide">
-          <span>Notes</span>
+          <span>{t('prod.notes')}</span>
           <textarea value={notes} onChange={(event) => setNotes(event.target.value)} />
         </label>
       </div>
@@ -247,8 +251,8 @@ function ReadingForm({
           : 'No earlier meter reading for this borehole.'}
       </p>
       <div className="row">
-        <button type="button" className="btn btn-ghost" onClick={fillFromMeter}>Use meter difference</button>
-        <button className="btn btn-primary" type="submit" disabled={busy}>Save reading</button>
+        <button type="button" className="btn btn-ghost" onClick={fillFromMeter}>{t('prod.useMeter')}</button>
+        <button className="btn btn-primary" type="submit" disabled={busy}>{t('prod.save')}</button>
         {log ? (
           <button
             type="button"
@@ -258,10 +262,10 @@ function ReadingForm({
               void removeProduction(log.id).then(onCancel);
             }}
           >
-            Delete
+            {t('action.delete')}
           </button>
         ) : null}
-        <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>{t('action.cancel')}</button>
       </div>
       {error ? <p className="error">{error}</p> : null}
     </form>

@@ -8,7 +8,9 @@ import { lineMidpoint } from '../domain/geo';
 import { validateFaultDraft, validateFaultTransition } from '../domain/faults';
 import { useRole } from '../hooks/useRole';
 import { useTitle } from '../hooks/useTitle';
-import { CREWS, FAULT_KIND_LABEL, FAULT_STATUS_LABEL, PRIORITY_LABEL } from '../labels';
+import { useLocale } from '../i18n/useLocale';
+import type { MessageKey } from '../i18n/messages';
+import { CREWS, FAULT_KIND_LABEL } from '../labels';
 import { formatDateTime, zoneName } from '../lib/format';
 import { readPosition } from '../lib/geoLocate';
 import { createId } from '../lib/id';
@@ -30,6 +32,7 @@ export function FaultsPage() {
   const assets = useLiveQuery(() => db.assets.toArray(), []);
   const zones = useLiveQuery(() => db.zones.toArray(), []);
   const [role] = useRole();
+  const { t } = useLocale();
   const [params, setParams] = useSearchParams();
   const [statusFilter, setStatusFilter] = useState<FaultStatus | 'active'>('active');
   const [query, setQuery] = useState('');
@@ -70,7 +73,7 @@ export function FaultsPage() {
     if (id) setCreating(false);
   }
 
-  if (!faults || !assets || !zones) return <p className="muted">Loading faults…</p>;
+  if (!faults || !assets || !zones) return <p className="muted">{t('faults.loading')}</p>;
 
   const prefillAsset = assets.find((asset) => asset.id === draftAssetId) ?? null;
 
@@ -78,25 +81,25 @@ export function FaultsPage() {
     <div className="page" data-testid="faults">
       <div className="page-head">
         <div>
-          <h1>Faults and work orders</h1>
-          <p className="muted">Report a leak, burst or failure. Managers assign a crew and close it out.</p>
+          <h1>{t('faults.title')}</h1>
+          <p className="muted">{t('faults.lead')}</p>
         </div>
         <button type="button" className="btn btn-primary" onClick={() => { setDraftAssetId(null); setCreating(true); select(null); }}>
-          Report a fault
+          {t('faults.report')}
         </button>
       </div>
-      <div className="filters" role="group" aria-label="Status">
+      <div className="filters" role="group" aria-label={t('faults.status')}>
         <button type="button" className={statusFilter === 'active' ? 'chip on' : 'chip'} onClick={() => setStatusFilter('active')}>
-          Active
+          {t('faults.active')}
         </button>
         {STATUSES.map((status) => (
           <button key={status} type="button" className={statusFilter === status ? 'chip on' : 'chip'} onClick={() => setStatusFilter(status)}>
-            {FAULT_STATUS_LABEL[status]}
+            {t(`status.${status}` as MessageKey)}
           </button>
         ))}
       </div>
-      <Field label="Search">
-        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Description" />
+      <Field label={t('action.search')}>
+        <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={t('faults.searchPlaceholder')} />
       </Field>
       <div className={selected || creating ? 'split' : 'split single'}>
         <ul className={`plain-list ${selected || creating ? 'hide-on-small' : ''}`} data-testid="fault-list">
@@ -105,18 +108,18 @@ export function FaultsPage() {
             return (
               <li key={fault.id}>
                 <button type="button" className={fault.id === selectedId ? 'list-button selected' : 'list-button'} onClick={() => select(fault.id)}>
-                  <strong>{FAULT_KIND_LABEL[fault.kind]}</strong>
+                  <strong>{t(`kind.${fault.kind}` as MessageKey)}</strong>
                   <span>{fault.description}</span>
                   <span className="pill-row">
-                    <Pill tone={toneForPriority(fault.priority)}>{PRIORITY_LABEL[fault.priority]}</Pill>
-                    <Pill>{FAULT_STATUS_LABEL[fault.status]}</Pill>
+                    <Pill tone={toneForPriority(fault.priority)}>{t(`priority.${fault.priority}` as MessageKey)}</Pill>
+                    <Pill>{t(`status.${fault.status}` as MessageKey)}</Pill>
                   </span>
                   <span className="muted">{asset ? asset.name : zoneName(zones, fault.zoneId)} · {formatDateTime(fault.reportedAt)}</span>
                 </button>
               </li>
             );
           })}
-          {visible.length === 0 ? <li className="empty">No faults in this view.</li> : null}
+          {visible.length === 0 ? <li className="empty">{t('faults.empty')}</li> : null}
         </ul>
         <div className={selected || creating ? '' : 'hide-on-small'}>
           {creating ? (
@@ -170,7 +173,7 @@ export function FaultsPage() {
               }}
             />
           ) : (
-            <p className="empty">Select a fault, or report a new one.</p>
+            <p className="empty">{t('faults.pick')}</p>
           )}
         </div>
       </div>
@@ -205,6 +208,7 @@ function FaultForm({
   const [longitude, setLongitude] = useState(initialPoint ? String(initialPoint[0]) : '');
   const [photo, setPhoto] = useState<string | null>(null);
   const [localError, setLocalError] = useState('');
+  const { t } = useLocale();
 
   async function locate() {
     try {
@@ -251,23 +255,23 @@ function FaultForm({
         void onSave(fault);
       }}
     >
-      <h2>Report a fault</h2>
+      <h2>{t('faults.report')}</h2>
       <div className="form-grid">
-        <Field label="Kind">
+        <Field label={t('faults.kind')}>
           <select value={kind} onChange={(event) => setKind(event.target.value as FaultKind)}>
             {(Object.keys(FAULT_KIND_LABEL) as FaultKind[]).map((item) => (
-              <option key={item} value={item}>{FAULT_KIND_LABEL[item]}</option>
+              <option key={item} value={item}>{t(`kind.${item}` as MessageKey)}</option>
             ))}
           </select>
         </Field>
-        <Field label="Priority">
+        <Field label={t('faults.priority')}>
           <select value={priority} onChange={(event) => setPriority(event.target.value as FaultPriority)}>
             {PRIORITIES.map((item) => (
-              <option key={item} value={item}>{PRIORITY_LABEL[item]}</option>
+              <option key={item} value={item}>{t(`priority.${item}` as MessageKey)}</option>
             ))}
           </select>
         </Field>
-        <Field label="Linked asset" wide>
+        <Field label={t('faults.asset')} wide>
           <select
             value={assetId}
             onChange={(event) => {
@@ -280,26 +284,26 @@ function FaultForm({
               }
             }}
           >
-            <option value="">None</option>
+            <option value="">{t('faults.none')}</option>
             {assetList.map((asset) => (
               <option key={asset.id} value={asset.id}>{asset.name}</option>
             ))}
           </select>
         </Field>
-        <Field label="What is wrong?" wide>
+        <Field label={t('faults.what')} wide>
           <textarea value={description} onChange={(event) => setDescription(event.target.value)} required />
         </Field>
-        <Field label="Latitude">
+        <Field label={t('faults.latitude')}>
           <input inputMode="decimal" value={latitude} onChange={(event) => setLatitude(event.target.value)} />
         </Field>
-        <Field label="Longitude">
+        <Field label={t('faults.longitude')}>
           <input inputMode="decimal" value={longitude} onChange={(event) => setLongitude(event.target.value)} />
         </Field>
       </div>
       <div className="row">
-        <button type="button" className="btn btn-ghost" onClick={() => void locate()}>Use GPS</button>
+        <button type="button" className="btn btn-ghost" onClick={() => void locate()}>{t('action.gps')}</button>
         <label className="btn btn-ghost">
-          Add photo
+          {t('faults.photo')}
           <input
             hidden
             type="file"
@@ -315,12 +319,12 @@ function FaultForm({
           />
         </label>
       </div>
-      {photo ? <img className="photo" alt="Fault photo, saved without camera location tags" src={photo} /> : null}
-      <p className="hint">Photos are re-saved on this phone so the camera’s location tag is not kept. The fault location is the one you confirm.</p>
+      {photo ? <img className="photo" alt={t('faults.photoAlt')} src={photo} /> : null}
+      <p className="hint">{t('faults.photoHint')}</p>
       {localError || error ? <p className="error">{localError || error}</p> : null}
       <div className="row">
-        <button className="btn btn-primary" type="submit" disabled={busy}>Save fault</button>
-        <button className="btn btn-ghost" type="button" onClick={onCancel}>Cancel</button>
+        <button className="btn btn-primary" type="submit" disabled={busy}>{t('faults.save')}</button>
+        <button className="btn btn-ghost" type="button" onClick={onCancel}>{t('action.cancel')}</button>
       </div>
     </form>
   );
@@ -354,6 +358,7 @@ function FaultDetail({
   const [description, setDescription] = useState(fault.description);
   const [priority, setPriority] = useState(fault.priority);
   const [localError, setLocalError] = useState('');
+  const { t } = useLocale();
   const locked = role === 'field' && fault.status === 'closed';
 
   useEffect(() => {
@@ -398,14 +403,14 @@ function FaultDetail({
   return (
     <article className="card">
       <div className="sheet-head">
-        <h2>{FAULT_KIND_LABEL[fault.kind]}</h2>
+        <h2>{t(`kind.${fault.kind}` as MessageKey)}</h2>
         <button type="button" className="btn btn-ghost btn-small hide-on-wide" onClick={onBack}>
-          Back
+          {t('action.back')}
         </button>
       </div>
       <p className="pill-row">
-        <Pill tone={toneForPriority(fault.priority)}>{PRIORITY_LABEL[fault.priority]}</Pill>
-        <Pill tone={fault.status === 'closed' ? 'ok' : 'info'}>{FAULT_STATUS_LABEL[fault.status]}</Pill>
+        <Pill tone={toneForPriority(fault.priority)}>{t(`priority.${fault.priority}` as MessageKey)}</Pill>
+        <Pill tone={fault.status === 'closed' ? 'ok' : 'info'}>{t(`status.${fault.status}` as MessageKey)}</Pill>
       </p>
       <p className="muted">Reported {formatDateTime(fault.reportedAt)} EAT · {assetName ?? zone}</p>
       <p className="muted">
@@ -415,42 +420,42 @@ function FaultDetail({
         <img className="photo" alt="Photo attached to this fault" src={fault.photoDataUrl} />
       ) : null}
       <div className="form-grid">
-        <Field label="Description" wide>
+        <Field label={t('faults.description')} wide>
           <textarea value={description} disabled={locked} onChange={(event) => setDescription(event.target.value)} />
         </Field>
-        <Field label="Priority">
+        <Field label={t('faults.priority')}>
           <select value={priority} disabled={locked} onChange={(event) => setPriority(event.target.value as FaultPriority)}>
             {PRIORITIES.map((item) => (
-              <option key={item} value={item}>{PRIORITY_LABEL[item]}</option>
+              <option key={item} value={item}>{t(`priority.${item}` as MessageKey)}</option>
             ))}
           </select>
         </Field>
         {role === 'manager' ? (
-          <Field label="Status">
+          <Field label={t('faults.status')}>
             <select value={status} onChange={(event) => setStatus(event.target.value as FaultStatus)}>
               {STATUSES.map((item) => (
-                <option key={item} value={item}>{FAULT_STATUS_LABEL[item]}</option>
+                <option key={item} value={item}>{t(`status.${item}` as MessageKey)}</option>
               ))}
             </select>
           </Field>
         ) : null}
         {role === 'manager' ? (
-          <Field label="Crew" hint="Team label only. Do not enter a person’s name.">
+          <Field label={t('faults.crew')} hint={t('faults.crewHint')}>
             <select value={crew} onChange={(event) => setCrew(event.target.value)}>
-              <option value="">Unassigned</option>
+              <option value="">{t('faults.unassigned')}</option>
               {CREWS.map((item) => (
                 <option key={item} value={item}>{item}</option>
               ))}
             </select>
           </Field>
         ) : (
-          <p className="wide">Crew: {fault.crew ?? 'Not assigned yet'}</p>
+          <p className="wide">{t('faults.crewLabel')}: {fault.crew ?? t('faults.unassigned')}</p>
         )}
-        <Field label="Field notes" wide>
+        <Field label={t('faults.fieldNotes')} wide>
           <textarea value={fieldNotes} disabled={locked} onChange={(event) => setFieldNotes(event.target.value)} />
         </Field>
         {role === 'manager' ? (
-          <Field label="Close-out notes" wide hint="Required when you close the fault.">
+          <Field label={t('faults.closeNotes')} wide hint={t('faults.closeHint')}>
             <textarea value={closeNotes} onChange={(event) => setCloseNotes(event.target.value)} />
           </Field>
         ) : fault.closeNotes ? (
@@ -462,17 +467,17 @@ function FaultDetail({
       <div className="row">
         {role === 'field' && fault.status !== 'closed' && fault.status !== 'in_progress' ? (
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => commit('in_progress')}>
-            Start work
+            {t('faults.start')}
           </button>
         ) : null}
         {!locked ? (
           <button type="button" className="btn btn-primary" disabled={busy} onClick={() => commit(role === 'manager' ? status : fault.status === 'in_progress' ? 'in_progress' : fault.status)}>
-            Save
+            {t('action.save')}
           </button>
         ) : null}
         {role === 'manager' ? (
           <button type="button" className="btn btn-danger" onClick={() => void onDelete()}>
-            Delete
+            {t('action.delete')}
           </button>
         ) : null}
       </div>

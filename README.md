@@ -4,7 +4,7 @@ Pilot tools for staff at Turkana Urban Water and Sewerage Company (TUWASCO, form
 
 This is a pilot, not a live utility system. A fresh install is filled with **sample data around Lodwar**. It is labelled in the app and it is not a TUWASCO operational record.
 
-Residents are not users. The role switch is a local display choice (field staff or manager), not a login.
+Residents are not users. The role switch is a local display choice (field staff or manager), not a login. The header also switches the field screens between English and Kiswahili. English is the default. The Kiswahili strings are a first draft and need to be checked by a native speaker at TUWASCO before they are treated as the wording the utility will use.
 
 ## What the pilot does
 
@@ -35,7 +35,11 @@ npm run build
 npm run preview
 ```
 
-`npm test` runs the Vitest suite: water balance, permit alerts, the sync queue, fault close-out rules, production checks, GeoJSON/CSV round-trip, tile counts, table import and the monthly report. `npm run lint` is the same check the CI workflow runs.
+`npm test` runs the Vitest suite: water balance, permit alerts, the sync queue, fault close-out rules, production checks, GeoJSON/CSV round-trip, tile counts, table import, the monthly report and the Kiswahili catalogue. `npm run lint` is the same check the CI workflow runs.
+
+`npm run test:e2e` runs the Playwright flows (offline fault, a production reading, a CSV import with one bad row, and the monthly report). The first time, install the browser with `npx playwright install chromium`. CI does this on its own.
+
+A short demo script for the utility is in [docs/PILOT_GUIDE.md](docs/PILOT_GUIDE.md).
 
 ## Offline and install
 
@@ -48,7 +52,7 @@ npm run preview
 
 ## Deploy on GitHub Pages
 
-`.github/workflows/ci.yml` runs lint, tests and the production build on every push and pull request.
+`.github/workflows/ci.yml` runs lint, unit tests, the production build and the Playwright end-to-end tests on every push and pull request.
 
 The workflow in `.github/workflows/pages.yml` runs the tests, builds `dist`, and deploys with GitHub Actions when `main` is updated.
 
@@ -134,7 +138,7 @@ Still ahead:
 - Photo storage separate from the outbox payload, and conflict handling when two phones edit one asset.
 - Billing import so the balance can split unbilled authorised use and apparent losses (full IWA), and so collection efficiency can be reported.
 - Zone/DMA meters, a true hours-of-supply log, and laboratory water-quality results. The 33% compliance figure is context only.
-- Kiswahili labels.
+- A native-speaker review of the Kiswahili field-screen draft, then any wording TUWASCO wants changed. Manager screens beyond the shared navigation stay in English for now.
 - A proper extract from TUWASCO GIS, using the templates above, replacing the Lodwar sample.
 
 ## Sample contents
