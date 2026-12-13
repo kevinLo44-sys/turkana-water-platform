@@ -1,2 +1,133 @@
-# turkana-water-platform
-Offline-first platform for managing the water network and water resources in Turkana, Kenya (pilot for TUWASCO)
+# Turkana Water Platform
+
+Pilot tools for staff at Turkana Urban Water and Sewerage Company (TUWASCO, formerly LOWASCO) in Lodwar. Field staff keep an asset map, report faults and log borehole production on a phone that often has no signal. Managers see work orders, a simple monthly water balance, abstraction permits and a dashboard.
+
+This is a pilot, not a live utility system. A fresh install is filled with **sample data around Lodwar**. It is labelled in the app and it is not a TUWASCO operational record.
+
+Residents are not users. The role switch is a local display choice (field staff or manager), not a login.
+
+## What the pilot does
+
+1. **Asset and water-source map.** Pipes, valves, meters, tanks, pumps and boreholes on OpenStreetMap, with layer toggles, a detail panel, GPS or map-tap capture, and GeoJSON/CSV import and export for QGIS.
+2. **Faults and work orders.** A report with location, photo, priority and an optional asset. Status runs open → assigned → in progress → closed. Managers assign a crew and close out with notes.
+3. **Daily production log.** Per borehole: meter reading, volume abstracted, pump hours, water level when it is known, and energy source (solar, grid, diesel or hybrid).
+4. **Monthly water balance.** System input against billed/authorised consumption, for the whole system or a zone. Non-revenue water is the difference, in cubic metres and as a percentage. This is a simplified IWA balance, not the full loss table.
+5. **Permit register.** A Water Resources Authority-style permit per source: permitted m³/day, expiry, and warnings when abstraction nears the permitted rate or a permit is near expiry (90 days) or very near expiry (30 days).
+6. **Manager dashboard.** Active faults by status and priority, average time to close, production trend, NRW and permit alerts.
+
+The sample November 2026 balance is 18,600 m³ in and 8,928 m³ authorised, which is **52% NRW**, in the same region as the WASREB 2024/25 figure for this utility. That match is deliberate and still sample data.
+
+## Run it
+
+Node.js 20 or newer.
+
+```bash
+npm install
+npm test
+npm run dev
+```
+
+Open the URL Vite prints. The app stores everything in this browser (IndexedDB). Use a current Chrome, Edge or Firefox. On a phone, install it from the browser menu (Add to Home screen / Install app).
+
+```bash
+npm run build
+npm run preview
+```
+
+`npm test` runs the Vitest suite: water balance, permit alerts, the sync queue, fault close-out rules, production checks, GeoJSON/CSV round-trip, and the shape of the Lodwar sample.
+
+## Offline and install
+
+- Edits are written to IndexedDB immediately.
+- Each edit is also placed in an outbox. While the browser is offline the outbox stays pending. When the device is online again, the local sync adapter accepts the batch onto the device (status “held”) so a future server can send it.
+- The shell shows Offline, Queued, Sync failed or On device.
+- Map tiles are cached after you view them (Cache First, about 30 days, no retina tiles, to keep mobile data down). The asset list, forms and GPS still work when the tiles do not. GPS does not need a data connection.
+- The production build is a PWA (`manifest` plus a service worker). Dev mode leaves the service worker off so refresh stays simple.
+
+There is no bulk download of the Lodwar tile pyramid. OpenStreetMap’s tile policy does not allow that. Viewing the town once while online is what fills the cache.
+
+## Deploy on GitHub Pages
+
+The workflow in `.github/workflows/pages.yml` runs the tests, builds `dist`, and deploys with GitHub Actions.
+
+1. In the repository, open Settings → Pages and set the source to **GitHub Actions**.
+2. Merge to `main`, or run the “Deploy GitHub Pages” workflow by hand.
+3. The site is served at `https://<user>.github.io/turkana-water-platform/`.
+
+Routes use a hash (`/#/map`), and asset URLs are relative, so the same build works at the project-site path and under `npm run preview`. Data stays in each visitor’s browser. The hosted app does not have accounts or a database.
+
+## Architecture
+
+```text
+React screens
+    → Dexie (IndexedDB)     assets, faults, production, balances, permits, zones
+    → outbox                one pending operation per record, coalesced
+    → SyncAdapter           local today; Supabase-shaped later
+```
+
+Screens talk to small save/delete functions. Those functions update IndexedDB and the outbox inside one transaction, then ask the adapter to flush if the browser is online. Domain rules (NRW, permit warnings, fault close-out, meter differences) are plain functions with no browser APIs, which is what the tests call.
+
+### Why there is no server yet
+
+A shared database is the right second step, and [Supabase](https://supabase.com) is a sensible low-cost one: Postgres, Auth, row level security, and file storage for photos, with a free tier large enough for a single utility pilot. It is not wired up in this version.
+
+- Lodwar connectivity is patchy, so the phone must keep the latest edit even when nothing can be sent.
+- TUWASCO does not yet have a data-processing arrangement. Kenya’s Data Protection Act 2019 limits cross-border transfer. Operational records should not be sent to a processor until the utility has agreed the role, the region and the contract.
+- The pilot has no live extract. Sample data does not justify a hosted database.
+
+`SyncAdapter` in `src/sync/adapter.ts` is the seam. A later `SupabaseAdapter` implements the same `push` and `pull`. `push` sends the outbox; `pull` returns changes since a cursor. Photos should move to object storage rather than sit inside the row. Until that adapter is configured, `LocalOnlyAdapter` marks a flushed batch as held on the device instead of pretending a server exists.
+
+Turn remote sync on only after:
+
+- utility staff accounts and row level security are in place
+- the Supabase project region is agreed (do not assume a US default)
+- photo blobs are split out of the JSON payload
+- held outbox rows are released (`releaseHeld` in `src/sync/queue.ts`) and pushed once
+
+### Data model
+
+| Record | Main fields |
+| --- | --- |
+| Zone | name, polygon (longitude, latitude) |
+| Asset | type, zone, status, GeoJSON point or line, attributes |
+| Fault | kind, priority, status, crew label, coordinates, optional JPEG, close-out notes |
+| Production log | borehole, date, meter reading, volume m³, pump hours, water level, energy |
+| Monthly balance | `YYYY-MM`, zone or whole system, system input m³, billed/authorised m³ |
+| Permit | source, permit number, holder, m³/day, issued, expiry |
+| Outbox | entity, operation, payload, revision, status `pending` \| `held` \| `failed` |
+
+Identifiers are strings. Times are ISO-8601. Production dates and permit dates are `YYYY-MM-DD`. Coordinates are WGS84 in GeoJSON order: longitude, then latitude.
+
+NRW m³ = system input − billed/authorised consumption.  
+NRW % = that difference ÷ system input × 100.  
+If a whole-system row exists for a month, it is the headline. Otherwise the zones are summed. Zone rows are not added on top of the system row.
+
+A permit’s monthly allowance is permitted m³/day × days in the month. The rate check uses permitted m³/day × days elapsed. At or above 80% is a warning. At or above 100% is critical. Expiry: under 90 days is a warning, under 30 days or already expired is critical.
+
+Crews are team labels (`Network crew A`, `Production crew`). The app does not collect staff names, national ID numbers, customer names or account numbers. Fault photos are redrawn to JPEG in the browser, which drops the camera’s location tag. The stored point is the one the user confirms.
+
+### QGIS
+
+Export **GeoJSON** (EPSG:4326) from the map tools or Data tools, and add it in QGIS with Layer → Add layer → Add vector layer. CSV is the fallback: `longitude` and `latitude` for points, and `lineCoordinates` as `lng lat; lng lat` for pipes. A backup JSON file replaces the whole on-device database; it is not a map layer.
+
+Imported features update an asset when the id matches, and add it otherwise. Unknown zone ids are kept. A missing zone becomes Lodwar Central (`zone-central`).
+
+## Roadmap
+
+- Supabase (or similar) adapter, utility accounts, and row level security, after a TUWASCO processing decision.
+- Photo storage separate from the outbox payload, and conflict handling when two phones edit one asset.
+- Billing import so the balance can split unbilled authorised use and apparent losses (full IWA).
+- Zone/DMA meters and a WASREB-oriented export.
+- Laboratory water-quality results (the 33% compliance figure is context only; it is not tracked here).
+- Kiswahili labels.
+- A proper extract from TUWASCO GIS, replacing the Lodwar sample.
+
+## Sample contents
+
+Zones: Lodwar Central, Kanamkemer, Nakwamekwi, Napetet.  
+Six boreholes (Nakwamekwi 1 and 2, Kanamkemer, Napetet, Lodwar Central, Nawoitorong), with pumps, tanks, meters, valves and the mains that join them.  
+Production from 1 September 2026 through 14 December 2026.  
+Balances for September, October and November 2026. December is left open so a manager can enter it.  
+Permits include one expired permit (Napetet), one nearing expiry, one over the daily rate (Nawoitorong) and one nearing the daily rate (Kanamkemer).
+
+Restore the sample from Data tools if an import or a trial edit needs to be thrown away.

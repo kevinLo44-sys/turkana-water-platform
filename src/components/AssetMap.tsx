@@ -1,0 +1,201 @@
+import { useEffect, useRef } from 'react';
+import { CircleMarker, MapContainer, Polygon, Polyline, TileLayer, Tooltip, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import { ASSET_COLOUR } from '../labels';
+import type { Asset, AssetType, LngLat, Zone } from '../types';
+
+export interface MapLayers {
+  zones: boolean;
+  pipes: boolean;
+  boreholes: boolean;
+  pumps: boolean;
+  tanks: boolean;
+  valves: boolean;
+  meters: boolean;
+}
+
+function layerKey(type: AssetType): keyof MapLayers {
+  if (type === 'borehole') return 'boreholes';
+  if (type === 'pipe') return 'pipes';
+  if (type === 'pump') return 'pumps';
+  if (type === 'tank') return 'tanks';
+  if (type === 'valve') return 'valves';
+  return 'meters';
+}
+
+function toLatLng(point: LngLat): [number, number] {
+  return [point[1], point[0]];
+}
+
+function FitOnce({ assets }: { assets: Asset[] }) {
+  const map = useMap();
+  const done = useRef(false);
+  useEffect(() => {
+    if (done.current || assets.length === 0) return;
+    const points: [number, number][] = [];
+    for (const asset of assets) {
+      const coords = asset.geometry.type === 'Point' ? [asset.geometry.coordinates] : asset.geometry.coordinates;
+      for (const coord of coords) points.push(toLatLng(coord));
+    }
+    if (points.length === 0) return;
+    map.fitBounds(L.latLngBounds(points), { padding: [28, 28], maxZoom: 15 });
+    done.current = true;
+  }, [assets, map]);
+  return null;
+}
+
+function FlyTo({ focus }: { focus: { point: LngLat; token: number } | null }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!focus) return;
+    map.flyTo(toLatLng(focus.point), Math.max(map.getZoom(), 16));
+  }, [focus, map]);
+  return null;
+}
+
+function ResizeMap() {
+  const map = useMap();
+  useEffect(() => {
+    const timer = window.setTimeout(() => map.invalidateSize(), 150);
+    const onResize = () => map.invalidateSize();
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', onResize);
+    };
+  }, [map]);
+  return null;
+}
+
+function ClickCatcher({ onMapClick }: { onMapClick: (point: LngLat) => void }) {
+  useMapEvents({
+    click(event) {
+      onMapClick([event.latlng.lng, event.latlng.lat]);
+    },
+  });
+  return null;
+}
+
+export function AssetMap({
+  zones,
+  assets,
+  layers,
+  selectedId,
+  draftPoints,
+  focus,
+  onSelect,
+  onMapClick,
+  onTileProblem,
+}: {
+  zones: Zone[];
+  assets: Asset[];
+  layers: MapLayers;
+  selectedId: string | null;
+  draftPoints: LngLat[];
+  focus: { point: LngLat; token: number } | null;
+  onSelect: (id: string) => void;
+  onMapClick: (point: LngLat) => void;
+  onTileProblem: (problem: boolean) => void;
+}) {
+  const lines = assets.filter((asset) => asset.type === 'pipe' && layers.pipes);
+  const points = assets.filter((asset) => asset.type !== 'pipe' && layers[layerKey(asset.type)]);
+  const ordered = [...lines.filter((asset) => asset.id !== selectedId), ...lines.filter((asset) => asset.id === selectedId)];
+
+  return (
+    <MapContainer
+      center={[3.119, 35.597]}
+      zoom={13}
+      zoomControl={false}
+      maxBounds={[
+        [-4.5, 30],
+        [6, 42],
+      ]}
+      maxBoundsViscosity={0.5}
+      minZoom={6}
+    >
+      <ZoomControl position="topright" />
+      <TileLayer
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+        detectRetina={false}
+        updateWhenIdle
+        eventHandlers={{
+          tileerror: () => onTileProblem(true),
+          tileload: () => onTileProblem(false),
+        }}
+      />
+      <FitOnce assets={assets} />
+      <FlyTo focus={focus} />
+      <ResizeMap />
+      <ClickCatcher onMapClick={onMapClick} />
+      {layers.zones
+        ? zones.map((zone) => (
+            <Polygon
+              key={zone.id}
+              positions={zone.polygon.map(toLatLng)}
+              pathOptions={{ color: '#0f5c58', weight: 1, fillColor: '#0f5c58', fillOpacity: 0.06, dashArray: '4 4' }}
+            >
+              <Tooltip>{zone.name}</Tooltip>
+            </Polygon>
+          ))
+        : null}
+      {ordered.map((asset) =>
+        asset.geometry.type === 'LineString' ? (
+          <Polyline
+            key={asset.id}
+            positions={asset.geometry.coordinates.map(toLatLng)}
+            pathOptions={{
+              color: asset.status === 'out_of_service' ? '#6d7471' : ASSET_COLOUR.pipe,
+              weight: asset.id === selectedId ? 7 : 4,
+              opacity: 0.95,
+              dashArray: asset.status === 'out_of_service' ? '6 5' : undefined,
+            }}
+            eventHandlers={{
+              click: (event) => {
+                L.DomEvent.stopPropagation(event.originalEvent);
+                onSelect(asset.id);
+              },
+            }}
+          >
+            <Tooltip>{asset.name}</Tooltip>
+          </Polyline>
+        ) : null,
+      )}
+      {points.map((asset) =>
+        asset.geometry.type === 'Point' ? (
+          <CircleMarker
+            key={asset.id}
+            center={toLatLng(asset.geometry.coordinates)}
+            radius={asset.id === selectedId ? 11 : 7}
+            pathOptions={{
+              color: '#fffdf8',
+              weight: asset.id === selectedId ? 3 : 2,
+              fillColor: asset.status === 'out_of_service' ? '#6d7471' : ASSET_COLOUR[asset.type],
+              fillOpacity: 1,
+            }}
+            eventHandlers={{
+              click: (event) => {
+                L.DomEvent.stopPropagation(event.originalEvent);
+                onSelect(asset.id);
+              },
+            }}
+          >
+            <Tooltip>{asset.name}</Tooltip>
+          </CircleMarker>
+        ) : null,
+      )}
+      {draftPoints.length >= 2 ? (
+        <Polyline positions={draftPoints.map(toLatLng)} pathOptions={{ color: '#b85a24', weight: 4, dashArray: '2 6' }} />
+      ) : null}
+      {draftPoints.map((point, index) => (
+        <CircleMarker
+          key={`${point[0]}-${point[1]}-${index}`}
+          center={toLatLng(point)}
+          radius={6}
+          pathOptions={{ color: '#fffdf8', weight: 2, fillColor: '#b85a24', fillOpacity: 1 }}
+        />
+      ))}
+    </MapContainer>
+  );
+}
