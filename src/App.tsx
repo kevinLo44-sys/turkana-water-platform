@@ -1,4 +1,4 @@
-import { Component, useEffect, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { HashRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { ensureSeeded } from './db/seed';
@@ -6,11 +6,13 @@ import { useRole } from './hooks/useRole';
 import { BalancePage } from './pages/BalancePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FaultsPage } from './pages/FaultsPage';
-import { MapPage } from './pages/MapPage';
 import { MorePage } from './pages/MorePage';
 import { PermitsPage } from './pages/PermitsPage';
 import { ProductionPage } from './pages/ProductionPage';
+import { ReportPage } from './pages/ReportPage';
 import { startSync } from './sync/engine';
+
+const MapPage = lazy(() => import('./pages/MapPage').then((module) => ({ default: module.MapPage })));
 
 function HomeRedirect() {
   const [role] = useRole();
@@ -56,11 +58,19 @@ export function App() {
           <Route element={<Shell />}>
             <Route path="/" element={<HomeRedirect />} />
             <Route path="/dashboard" element={<DashboardPage />} />
-            <Route path="/map" element={<MapPage />} />
+            <Route
+              path="/map"
+              element={
+                <Suspense fallback={<p className="muted map-loading">Loading the map…</p>}>
+                  <MapPage />
+                </Suspense>
+              }
+            />
             <Route path="/faults" element={<FaultsPage />} />
             <Route path="/production" element={<ProductionPage />} />
             <Route path="/balance" element={<BalancePage />} />
             <Route path="/permits" element={<PermitsPage />} />
+            <Route path="/report" element={<ReportPage />} />
             <Route path="/more" element={<MorePage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>

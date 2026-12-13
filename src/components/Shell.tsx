@@ -27,9 +27,11 @@ function items(role: 'field' | 'manager', compact: boolean): NavItem[] {
     { to: '/production', label: 'Production' },
     { to: '/balance', label: 'Water balance' },
     { to: '/permits', label: 'Permits' },
-    { to: '/more', label: 'Data tools' },
   ];
-  return role === 'manager' ? [{ to: '/dashboard', label: 'Dashboard' }, ...links] : links;
+  if (role === 'manager') {
+    return [{ to: '/dashboard', label: 'Dashboard' }, ...links, { to: '/report', label: 'Monthly report' }, { to: '/more', label: 'Data tools' }];
+  }
+  return [...links, { to: '/more', label: 'Data tools' }];
 }
 
 function NavList({ links, className, label }: { links: NavItem[]; className: string; label: string }) {

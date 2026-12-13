@@ -36,6 +36,22 @@ export async function ensureSeeded(): Promise<void> {
   });
 }
 
+export async function clearSampleData(): Promise<void> {
+  await runSerial(async () => {
+    await db.transaction('rw', [db.assets, db.faults, db.productionLogs, db.balances, db.permits, db.outbox, db.meta], async () => {
+      await db.assets.clear();
+      await db.faults.clear();
+      await db.productionLogs.clear();
+      await db.balances.clear();
+      await db.permits.clear();
+      await db.outbox.clear();
+      await db.meta.put({ key: 'seeded', value: '1' });
+      await db.meta.put({ key: 'dataMode', value: 'empty' });
+    });
+  });
+  await flushOutbox();
+}
+
 export async function resetSampleData(): Promise<void> {
   await runSerial(() => writeSample());
   await flushOutbox();

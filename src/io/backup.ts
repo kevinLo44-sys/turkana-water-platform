@@ -1,3 +1,4 @@
+import type { SyncChange } from '../sync/queue';
 import type { Asset, Fault, MonthlyBalance, Permit, ProductionLog, Zone } from '../types';
 
 export interface BackupFile {
@@ -10,6 +11,7 @@ export interface BackupFile {
   productionLogs: ProductionLog[];
   balances: MonthlyBalance[];
   permits: Permit[];
+  outbox?: SyncChange[];
 }
 
 export function serialiseBackup(data: Omit<BackupFile, 'format' | 'version' | 'exportedAt'> & { exportedAt?: string }): string {
@@ -23,6 +25,7 @@ export function serialiseBackup(data: Omit<BackupFile, 'format' | 'version' | 'e
     productionLogs: data.productionLogs,
     balances: data.balances,
     permits: data.permits,
+    outbox: data.outbox ?? [],
   };
   return JSON.stringify(file, null, 2);
 }
@@ -50,6 +53,7 @@ export function parseBackup(text: string): BackupFile {
     productionLogs: data.productionLogs as ProductionLog[],
     balances: data.balances as MonthlyBalance[],
     permits: data.permits as Permit[],
+    outbox: Array.isArray(data.outbox) ? data.outbox : [],
   };
 }
 

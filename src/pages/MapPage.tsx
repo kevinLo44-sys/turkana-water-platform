@@ -6,6 +6,8 @@ import { Field, Pill } from '../components/ui';
 import { db } from '../db/db';
 import { importAssets, removeAsset, saveAsset } from '../db/actions';
 import { lineLengthMetres, validateAssetDraft } from '../domain/geo';
+import { DEFAULT_TILE_TEMPLATE } from '../domain/tiles';
+import { OfflineMapPanel } from '../components/OfflineMapPanel';
 import { useTitle } from '../hooks/useTitle';
 import { assetsToCsv, assetsToGeoJSON, importAssetsFromText } from '../io/transfer';
 import { ASSET_COLOUR, ASSET_STATUS_LABEL, ASSET_TYPE_LABEL, ATTRIBUTE_FIELDS, ATTRIBUTE_LABELS } from '../labels';
@@ -111,6 +113,14 @@ export function MapPage() {
   const [tileProblem, setTileProblem] = useState(false);
   const [focus, setFocus] = useState<{ point: LngLat; token: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [tileUrl, setTileUrl] = useState(() => {
+    try {
+      return localStorage.getItem('twp-tile-template') || DEFAULT_TILE_TEMPLATE;
+    } catch {
+      return DEFAULT_TILE_TEMPLATE;
+    }
+  });
+  const [offlineMaps, setOfflineMaps] = useState(false);
   useTitle('Map');
 
   const selectedId = params.get('asset');
@@ -398,6 +408,9 @@ export function MapPage() {
           <button type="button" className="btn btn-primary btn-small" onClick={() => { setChoosing(true); setDraft(null); }}>
             Add asset
           </button>
+          <button type="button" className="btn btn-ghost btn-small" onClick={() => setOfflineMaps((open) => !open)}>
+            Offline maps
+          </button>
           <button type="button" className="btn btn-ghost btn-small" onClick={() => setView(view === 'map' ? 'list' : 'map')}>
             {view === 'map' ? 'List' : 'Map'}
           </button>
@@ -427,7 +440,16 @@ export function MapPage() {
             }}
           />
         </div>
-        {tileProblem ? <p className="hint">Map tiles are unavailable. The asset list still works, and GPS does not need a signal.</p> : null}
+        {offlineMaps ? (
+          <OfflineMapPanel
+            tileUrl={tileUrl}
+            onTileUrl={(next) => {
+              setTileUrl(next);
+              localStorage.setItem('twp-tile-template', next);
+            }}
+          />
+        ) : null}
+        {tileProblem ? <p className="hint">Map tiles are unavailable. Download the Lodwar area while you have a signal, or use the asset list. GPS does not need a signal.</p> : null}
         {pick ? <p className="hint">Tap the map to place {draft?.type === 'pipe' ? 'the next point' : 'this asset'}.</p> : null}
       </div>
       {view === 'map' ? (
@@ -439,6 +461,7 @@ export function MapPage() {
             selectedId={draft ? null : selectedId}
             draftPoints={draft?.points ?? []}
             focus={focus}
+            tileUrl={tileUrl}
             onSelect={(id) => {
               skipMapClick.current = true;
               if (!draft) select(id);

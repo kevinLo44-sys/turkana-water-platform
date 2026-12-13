@@ -1,9 +1,9 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ChangeEvent } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { db } from '../db/db';
-import { importAssets, replaceAll } from '../db/actions';
-import { resetSampleData } from '../db/seed';
+import { importAssets, importPermitRows, importProductionLogs, replaceAll } from '../db/actions';
+import { clearSampleData, resetSampleData } from '../db/seed';
 import { useInstall } from '../hooks/useInstall';
 import { useRole } from '../hooks/useRole';
 import { useSyncStatus } from '../hooks/useSyncStatus';
@@ -14,6 +14,7 @@ import { UTILITY_NAME, UTILITY_SHORT } from '../labels';
 import { downloadText, readTextFile } from '../lib/download';
 import { formatDateTime } from '../lib/format';
 import { createId } from '../lib/id';
+import { ASSET_TEMPLATE, PERMIT_TEMPLATE, PRODUCTION_TEMPLATE, importPermitTable, importProductionTable, type RowIssue } from '../io/templates';
 import { syncMessage } from '../sync/messages';
 import { retryFailedSync } from '../sync/engine';
 
@@ -31,9 +32,32 @@ export function MorePage() {
   const assetFile = useRef<HTMLInputElement>(null);
   const backupFile = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
+  const [issues, setIssues] = useState<RowIssue[]>([]);
+  const [confirmClear, setConfirmClear] = useState(false);
+  const productionFile = useRef<HTMLInputElement>(null);
+  const permitFile = useRef<HTMLInputElement>(null);
   useTitle('Data tools');
 
   const ready = assets && zones && faults && productionLogs && balances && permits;
+  const sources = (assets ?? []).filter((asset) => asset.type === 'borehole').map((asset) => ({ id: asset.id, name: asset.name }));
+
+  async function onTable(event: ChangeEvent<HTMLInputElement>, kind: 'production' | 'permits') {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !productionLogs || !permits) return;
+    const text = await readTextFile(file);
+    if (kind === 'production') {
+      const result = importProductionTable(text, sources, productionLogs, new Date().toISOString());
+      if (result.accepted.length) await importProductionLogs(result.accepted);
+      setIssues(result.issues);
+      setMessage(summary(result.accepted.length, result.skippedExamples, result.issues.length, 'readings'));
+      return;
+    }
+    const result = importPermitTable(text, sources, UTILITY_NAME, new Date().toISOString());
+    if (result.accepted.length) await importPermitRows(result.accepted);
+    setIssues(result.issues);
+    setMessage(summary(result.accepted.length, result.skippedExamples, result.issues.length, 'permits'));
+  }
 
   return (
     <div className="page">
@@ -48,6 +72,7 @@ export function MorePage() {
         <Link to="/balance">Water balance</Link>
         <Link to="/permits">Permits</Link>
         {role === 'manager' ? <Link to="/dashboard">Dashboard</Link> : null}
+        {role === 'manager' ? <Link to="/report">Monthly report</Link> : null}
         <Link to="/map">Asset map</Link>
       </nav>
       <section className="card">
@@ -92,7 +117,7 @@ export function MorePage() {
               if (!ready) return;
               downloadText(
                 'turkana-water-backup.json',
-                serialiseBackup({ zones, assets, faults, productionLogs, balances, permits }),
+                serialiseBackup({ zones, assets, faults, productionLogs, balances, permits, outbox: outbox ?? [] }),
                 'application/json',
               );
             }}
@@ -113,6 +138,7 @@ export function MorePage() {
             void readTextFile(file).then(async (text) => {
               const imported = importAssetsFromText(text, () => createId('asset'));
               if (imported.assets.length) await importAssets(imported.assets);
+              setIssues(imported.errors.map((error, index) => ({ row: index + 1, field: 'file', message: error })));
               setMessage(imported.assets.length ? `Imported ${imported.assets.length} assets.` : imported.errors[0] ?? 'Nothing to import.');
             });
           }}
@@ -139,6 +165,42 @@ export function MorePage() {
         />
       </section>
       <section className="card">
+        <h2>Bring in utility data</h2>
+        <p>Download a template, replace the example row, and import it. Valid rows are saved. Each problem is listed with its row number, and that row is left out.</p>
+        <div className="row">
+          <button type="button" className="btn btn-ghost" onClick={() => downloadText('assets-template.csv', ASSET_TEMPLATE, 'text/csv')}>Asset template</button>
+          <button type="button" className="btn btn-ghost" onClick={() => downloadText('production-template.csv', PRODUCTION_TEMPLATE, 'text/csv')}>Production template</button>
+          <button type="button" className="btn btn-ghost" onClick={() => downloadText('permits-template.csv', PERMIT_TEMPLATE, 'text/csv')}>Permit template</button>
+          <button type="button" className="btn btn-ghost" onClick={() => productionFile.current?.click()}>Import production</button>
+          <button type="button" className="btn btn-ghost" onClick={() => permitFile.current?.click()}>Import permits</button>
+        </div>
+        <input ref={productionFile} hidden type="file" accept=".csv,text/csv" onChange={(event) => void onTable(event, 'production')} />
+        <input ref={permitFile} hidden type="file" accept=".csv,text/csv" onChange={(event) => void onTable(event, 'permits')} />
+        {issues.length > 0 ? (
+          <div className="table-wrap">
+            <table>
+              <caption>Rows that were not imported</caption>
+              <thead>
+                <tr>
+                  <th>Row</th>
+                  <th>Field</th>
+                  <th>What to fix</th>
+                </tr>
+              </thead>
+              <tbody>
+                {issues.map((issue) => (
+                  <tr key={`${issue.row}-${issue.field}-${issue.message}`}>
+                    <td>{issue.row}</td>
+                    <td>{issue.field}</td>
+                    <td>{issue.message}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+      </section>
+      <section className="card">
         <h2>Sample data</h2>
         <p>The first load fills this device with a labelled Lodwar sample: boreholes, mains, faults, a production log, three monthly balances and WRA-style permits. You can replace it with an import.</p>
         <button
@@ -151,6 +213,32 @@ export function MorePage() {
         >
           Restore sample data
         </button>
+        {confirmClear ? (
+          <div className="confirm-clear">
+            <p>This deletes the assets, faults, readings, balances and permits on this device. The Lodwar zones stay, so a later import still has a place to land. Take a backup first if you may need these records.</p>
+            <div className="row">
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  void clearSampleData().then(() => {
+                    setConfirmClear(false);
+                    setMessage('Sample records cleared. This device is ready for an import.');
+                  });
+                }}
+              >
+                Yes, clear the records
+              </button>
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmClear(false)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" className="btn btn-danger" onClick={() => setConfirmClear(true)}>
+            Clear sample data
+          </button>
+        )}
       </section>
       <section className="card">
         <h2>Install and offline maps</h2>
@@ -162,7 +250,7 @@ export function MorePage() {
         ) : (
           <p>On Android, use the browser menu and choose Install app or Add to Home screen. On iPhone, use Share, then Add to Home Screen.</p>
         )}
-        <p>Map tiles come from OpenStreetMap. After you view an area while online, those tiles stay in the app cache for the next visit. Retina tiles are off, to keep mobile data down. The asset list and forms work with no tiles and no signal.</p>
+        <p>On the map, Offline maps downloads the Lodwar service area at zoom 13 to 15 and keeps those tiles on this phone. OpenStreetMap’s public servers are for light use, so the download waits between requests. You can point it at your own tile server. The asset list and forms work with no tiles and no signal.</p>
       </section>
       <section className="card">
         <h2>About this pilot</h2>
@@ -181,4 +269,10 @@ export function MorePage() {
       {message ? <p className="toast" role="status">{message}</p> : null}
     </div>
   );
+}
+
+function summary(accepted: number, skipped: number, problems: number, noun: string): string {
+  const example = skipped ? ` ${skipped} example ${skipped === 1 ? 'row was' : 'rows were'} skipped.` : '';
+  const problem = problems ? ` ${problems} ${problems === 1 ? 'row needs' : 'rows need'} a correction.` : '';
+  return `Imported ${accepted} ${noun}.${example}${problem}`;
 }

@@ -111,6 +111,37 @@ export function removePermit(id: string): Promise<void> {
   return deleteRow('permit', db.permits, id);
 }
 
+export function importProductionLogs(rows: ProductionLog[]): Promise<void> {
+  return importRecords('productionLog', db.productionLogs, rows);
+}
+
+export function importPermitRows(rows: Permit[]): Promise<void> {
+  return importRecords('permit', db.permits, rows);
+}
+
+async function importRecords<T extends { id: string }>(entity: EntityName, table: Table<T, string>, rows: T[]): Promise<void> {
+  if (rows.length === 0) return;
+  await runSerial(async () => {
+    await db.transaction('rw', table, db.outbox, async () => {
+      let queue = await db.outbox.toArray();
+      for (const row of rows) {
+        const existing = await table.get(row.id);
+        await table.put(row);
+        queue = enqueueChange(queue, {
+          entity,
+          entityId: row.id,
+          operation: existing ? 'update' : 'create',
+          payload: row,
+          at: new Date().toISOString(),
+        });
+      }
+      await db.outbox.clear();
+      if (queue.length) await db.outbox.bulkAdd(queue);
+    });
+  });
+  await flushOutbox();
+}
+
 export async function importAssets(assets: Asset[]): Promise<void> {
   if (assets.length === 0) return;
   await runSerial(async () => {
@@ -150,6 +181,7 @@ export async function replaceAll(data: BackupFile): Promise<void> {
       if (data.productionLogs.length) await db.productionLogs.bulkAdd(data.productionLogs);
       if (data.balances.length) await db.balances.bulkAdd(data.balances);
       if (data.permits.length) await db.permits.bulkAdd(data.permits);
+      if (data.outbox?.length) await db.outbox.bulkAdd(data.outbox);
       await db.meta.put({ key: 'seeded', value: '1' });
       await db.meta.put({ key: 'importedAt', value: new Date().toISOString() });
     });

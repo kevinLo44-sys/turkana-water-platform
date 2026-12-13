@@ -14,6 +14,7 @@ Residents are not users. The role switch is a local display choice (field staff 
 4. **Monthly water balance.** System input against billed/authorised consumption, for the whole system or a zone. Non-revenue water is the difference, in cubic metres and as a percentage. This is a simplified IWA balance, not the full loss table.
 5. **Permit register.** A Water Resources Authority-style permit per source: permitted m³/day, expiry, and warnings when abstraction nears the permitted rate or a permit is near expiry (90 days) or very near expiry (30 days).
 6. **Manager dashboard.** Active faults by status and priority, average time to close, production trend, NRW and permit alerts.
+7. **Monthly report.** A print-to-PDF summary for one month: production, the water balance, fault KPIs and permit status, with the WASREB indicators this pilot can actually fill. CSV export of the tables behind it.
 
 The sample November 2026 balance is 18,600 m³ in and 8,928 m³ authorised, which is **52% NRW**, in the same region as the WASREB 2024/25 figure for this utility. That match is deliberate and still sample data.
 
@@ -34,21 +35,22 @@ npm run build
 npm run preview
 ```
 
-`npm test` runs the Vitest suite: water balance, permit alerts, the sync queue, fault close-out rules, production checks, GeoJSON/CSV round-trip, and the shape of the Lodwar sample.
+`npm test` runs the Vitest suite: water balance, permit alerts, the sync queue, fault close-out rules, production checks, GeoJSON/CSV round-trip, tile counts, table import and the monthly report. `npm run lint` is the same check the CI workflow runs.
 
 ## Offline and install
 
 - Edits are written to IndexedDB immediately.
 - Each edit is also placed in an outbox. While the browser is offline the outbox stays pending. When the device is online again, the local sync adapter accepts the batch onto the device (status “held”) so a future server can send it.
 - The shell shows Offline, Queued, Sync failed or On device.
-- Map tiles are cached after you view them (Cache First, about 30 days, no retina tiles, to keep mobile data down). The asset list, forms and GPS still work when the tiles do not. GPS does not need a data connection.
-- The production build is a PWA (`manifest` plus a service worker). Dev mode leaves the service worker off so refresh stays simple.
-
-There is no bulk download of the Lodwar tile pyramid. OpenStreetMap’s tile policy does not allow that. Viewing the town once while online is what fills the cache.
+- Map tiles for the Lodwar service area (zoom 13–15) can be downloaded from the map screen before you go out. The screen shows how many tiles that is and a rough size. The app waits 250 ms between requests. OpenStreetMap’s public tile servers are for light browsing, not a full county extract, so the area stays small. Paste another `https` tile address (it must contain `{z}`, `{x}` and `{y}`) if you have a server you are allowed to cache. Saved tiles are served from this device when the network tile request fails.
+- The asset list, forms and GPS still work with no tiles. GPS does not need a data connection.
+- The production build is a PWA (`manifest` plus a service worker). The map screen is loaded only when you open it, so the first download on a low-end phone is smaller. Dev mode leaves the service worker off so refresh stays simple.
 
 ## Deploy on GitHub Pages
 
-The workflow in `.github/workflows/pages.yml` runs the tests, builds `dist`, and deploys with GitHub Actions.
+`.github/workflows/ci.yml` runs lint, tests and the production build on every push and pull request.
+
+The workflow in `.github/workflows/pages.yml` runs the tests, builds `dist`, and deploys with GitHub Actions when `main` is updated.
 
 1. In the repository, open Settings → Pages and set the source to **GitHub Actions**.
 2. Merge to `main`, or run the “Deploy GitHub Pages” workflow by hand.
@@ -112,15 +114,28 @@ Export **GeoJSON** (EPSG:4326) from the map tools or Data tools, and add it in Q
 
 Imported features update an asset when the id matches, and add it otherwise. Unknown zone ids are kept. A missing zone becomes Lodwar Central (`zone-central`).
 
+### Bringing in real records
+
+Data tools has CSV templates for assets, production readings and permits. Each template starts with an `EXAMPLE` row, which the importer skips. Other rows are checked before they are saved: dates must be `YYYY-MM-DD`, volumes cannot be negative, a borehole must match an id or a unique name already on the device, and a permit cannot expire before it was issued. Valid rows are stored. Each rejected row is listed with its row number, the field, and what to fix.
+
+**Clear sample data** deletes assets, faults, readings, balances and permits after a second confirmation. The four Lodwar zones stay. **Download backup** writes the whole device database (including the sync queue) to one JSON file, and **Replace from backup** puts that file back.
+
+### Monthly report
+
+Managers open Monthly report, pick a month, and use Print or save PDF. The page is laid out for paper: non-revenue water, mean pump hours as the stand-in for hours of supply, fault counts and close-out time, and permit warnings. Drinking-water quality and the metering ratio are shown as not recorded, so a WASREB figure from another year is not copied in by mistake. Export CSV tables downloads the production, balance, fault and permit rows for that month.
+
 ## Roadmap
+
+Done in this pilot: on-device editing, a bounded Lodwar tile download, CSV templates with a row-by-row import report, backup and clear, and a printable monthly summary.
+
+Still ahead:
 
 - Supabase (or similar) adapter, utility accounts, and row level security, after a TUWASCO processing decision.
 - Photo storage separate from the outbox payload, and conflict handling when two phones edit one asset.
-- Billing import so the balance can split unbilled authorised use and apparent losses (full IWA).
-- Zone/DMA meters and a WASREB-oriented export.
-- Laboratory water-quality results (the 33% compliance figure is context only; it is not tracked here).
+- Billing import so the balance can split unbilled authorised use and apparent losses (full IWA), and so collection efficiency can be reported.
+- Zone/DMA meters, a true hours-of-supply log, and laboratory water-quality results. The 33% compliance figure is context only.
 - Kiswahili labels.
-- A proper extract from TUWASCO GIS, replacing the Lodwar sample.
+- A proper extract from TUWASCO GIS, using the templates above, replacing the Lodwar sample.
 
 ## Sample contents
 

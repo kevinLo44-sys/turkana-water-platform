@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
-import { CircleMarker, MapContainer, Polygon, Polyline, TileLayer, Tooltip, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
+import { CircleMarker, MapContainer, Polygon, Polyline, Tooltip, useMap, useMapEvents, ZoomControl } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ASSET_COLOUR } from '../labels';
+import { createCachedTileLayer } from '../map/cachedTileLayer';
 import type { Asset, AssetType, LngLat, Zone } from '../types';
 
 export interface MapLayers {
@@ -68,6 +69,20 @@ function ResizeMap() {
   return null;
 }
 
+function CachedTiles({ url, onTileProblem }: { url: string; onTileProblem: (problem: boolean) => void }) {
+  const map = useMap();
+  useEffect(() => {
+    const layer = createCachedTileLayer(url);
+    layer.on('tileerror', () => onTileProblem(true));
+    layer.on('tileload', () => onTileProblem(false));
+    layer.addTo(map);
+    return () => {
+      map.removeLayer(layer);
+    };
+  }, [map, url, onTileProblem]);
+  return null;
+}
+
 function ClickCatcher({ onMapClick }: { onMapClick: (point: LngLat) => void }) {
   useMapEvents({
     click(event) {
@@ -84,6 +99,7 @@ export function AssetMap({
   selectedId,
   draftPoints,
   focus,
+  tileUrl,
   onSelect,
   onMapClick,
   onTileProblem,
@@ -94,6 +110,7 @@ export function AssetMap({
   selectedId: string | null;
   draftPoints: LngLat[];
   focus: { point: LngLat; token: number } | null;
+  tileUrl: string;
   onSelect: (id: string) => void;
   onMapClick: (point: LngLat) => void;
   onTileProblem: (problem: boolean) => void;
@@ -115,16 +132,7 @@ export function AssetMap({
       minZoom={6}
     >
       <ZoomControl position="topright" />
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        detectRetina={false}
-        updateWhenIdle
-        eventHandlers={{
-          tileerror: () => onTileProblem(true),
-          tileload: () => onTileProblem(false),
-        }}
-      />
+      <CachedTiles url={tileUrl} onTileProblem={onTileProblem} />
       <FitOnce assets={assets} />
       <FlyTo focus={focus} />
       <ResizeMap />
