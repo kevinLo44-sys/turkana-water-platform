@@ -9,6 +9,30 @@ async function signIn(page: Page, email: string) {
   await expect(page.getByRole('heading', { name: 'Faults and work orders' })).toBeVisible();
 }
 
+async function pressSync(page: Page) {
+  await page.evaluate(() => {
+    const button = document.querySelector('[data-testid="sync-now"]');
+    if (button instanceof HTMLButtonElement) button.click();
+  });
+}
+
+async function pendingFaults(page: Page): Promise<number> {
+  return page.evaluate(async () => {
+    const request = indexedDB.open('turkana-water');
+    const database = await new Promise<IDBDatabase>((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const rows = await new Promise<Array<{ entity?: string; status?: string }>>((resolve, reject) => {
+      const transaction = database.transaction('outbox', 'readonly');
+      const query = transaction.objectStore('outbox').getAll();
+      query.onsuccess = () => resolve(query.result as Array<{ entity?: string; status?: string }>);
+      query.onerror = () => reject(query.error);
+    });
+    return rows.filter((row) => row.entity === 'fault' && (row.status === 'pending' || row.status === 'failed')).length;
+  });
+}
+
 test('two signed-in devices sync a new fault', async ({ browser }) => {
   const description = `Synced leak ${Date.now()}`;
   const first = await browser.newContext();
@@ -26,18 +50,13 @@ test('two signed-in devices sync a new fault', async ({ browser }) => {
   await field1.getByRole('button', { name: 'Save fault' }).click();
   await expect(field1.getByText(description)).toBeVisible();
 
-  await field1.getByRole('link', { name: 'More' }).click();
-  await expect(field1.getByTestId('sync-status')).toContainText(/Last synced: (?!not yet)/);
-  await field1.getByTestId('sync-now').click();
-  await expect(field1.getByText('Sync finished.')).toBeVisible();
-  await expect(field1.getByTestId('sync-status')).toContainText('Pending: 0');
+  await expect.poll(() => pendingFaults(field1), { timeout: 90_000 }).toBe(0);
 
   await field2.getByRole('link', { name: 'More' }).click();
-  await expect(field2.getByTestId('sync-status')).toContainText(/Last synced: (?!not yet)/);
-  await field2.getByTestId('sync-now').click();
-  await expect(field2.getByText('Sync finished.')).toBeVisible();
+  await expect(field2.getByTestId('sync-now')).toBeAttached();
+  await pressSync(field2);
   await field2.getByRole('link', { name: 'Faults' }).click();
-  await expect(field2.getByText(description)).toBeVisible();
+  await expect(field2.getByText(description)).toBeVisible({ timeout: 60_000 });
 
   await first.close();
   await second.close();

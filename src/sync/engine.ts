@@ -159,12 +159,17 @@ export async function retryFailedSync(): Promise<void> {
 
 let started = false;
 
+let kickTimer = 0;
+
 export function startSync(): void {
   if (typeof window === 'undefined') return;
   if (!started) {
     started = true;
     const kick = () => {
-      void flushOutbox();
+      window.clearTimeout(kickTimer);
+      kickTimer = window.setTimeout(() => {
+        void flushOutbox();
+      }, 400);
     };
     window.addEventListener('online', kick);
     window.addEventListener('offline', kick);
