@@ -1,5 +1,5 @@
 import type { Table } from 'dexie';
-import { getAdapter, type RemoteChange } from './adapter';
+import { getAdapter } from './adapter';
 import { decideApply } from './applyRemote';
 import { db } from '../db/db';
 import { applyPushResult, countOutbox, nextBatch, releaseHeld, requeueFailed, type EntityName, type PushConflict } from './queue';
@@ -71,30 +71,29 @@ async function pullRemote(): Promise<void> {
   const cursor = (await db.meta.get('syncCursor'))?.value ?? null;
   const pulled = await getAdapter().pull(cursor);
   const conflicts: PushConflict[] = [];
-  for (const change of pulled.changes) {
-    const applied = await applyChange(change);
-    if (applied) conflicts.push(applied);
-  }
-  if (conflicts.length) await db.conflicts.bulkPut(conflicts);
-  if (pulled.cursor) await db.meta.put({ key: 'syncCursor', value: pulled.cursor });
-}
-
-async function applyChange(change: RemoteChange): Promise<PushConflict | null> {
-  const table = tableFor(change.entity);
-  const local = (await table.get(change.entityId)) as { id: string; updatedAt?: string } | undefined;
-  const queue = await db.outbox.toArray();
-  const pendingLocal = queue.some((item) => item.entity === change.entity && item.entityId === change.entityId);
-  const action = decideApply({ change, local: local ?? null, pendingLocal });
-  if (action.type === 'skip') return null;
-  if (action.type === 'delete') await table.delete(change.entityId);
-  else await table.put(action.payload as { id: string });
-  if (!action.conflict) return null;
-  const remaining = (await db.outbox.toArray()).filter((item) => !(item.entity === change.entity && item.entityId === change.entityId));
-  await db.transaction('rw', db.outbox, async () => {
-    await db.outbox.clear();
-    if (remaining.length) await db.outbox.bulkAdd(remaining);
-  });
-  return action.conflict;
+  await db.transaction(
+    'rw',
+    [db.zones, db.assets, db.faults, db.productionLogs, db.balances, db.permits, db.outbox, db.conflicts, db.meta],
+    async () => {
+      let queue = await db.outbox.toArray();
+      for (const change of pulled.changes) {
+        const table = tableFor(change.entity);
+        const local = (await table.get(change.entityId)) as { id: string; updatedAt?: string } | undefined;
+        const pendingLocal = queue.some((item) => item.entity === change.entity && item.entityId === change.entityId);
+        const action = decideApply({ change, local: local ?? null, pendingLocal });
+        if (action.type === 'skip') continue;
+        if (action.type === 'delete') await table.delete(change.entityId);
+        else await table.put(action.payload as { id: string });
+        if (!action.conflict) continue;
+        conflicts.push(action.conflict);
+        queue = queue.filter((item) => !(item.entity === change.entity && item.entityId === change.entityId));
+      }
+      await db.outbox.clear();
+      if (queue.length) await db.outbox.bulkAdd(queue);
+      if (conflicts.length) await db.conflicts.bulkPut(conflicts);
+      if (pulled.cursor) await db.meta.put({ key: 'syncCursor', value: pulled.cursor });
+    },
+  );
 }
 
 export async function flushOutbox(): Promise<void> {

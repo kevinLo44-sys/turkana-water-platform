@@ -27,11 +27,13 @@ test('two signed-in devices sync a new fault', async ({ browser }) => {
   await expect(field1.getByText(description)).toBeVisible();
 
   await field1.getByRole('link', { name: 'More' }).click();
+  await expect(field1.getByTestId('sync-status')).toContainText(/Last synced: (?!not yet)/);
   await field1.getByTestId('sync-now').click();
   await expect(field1.getByText('Sync finished.')).toBeVisible();
   await expect(field1.getByTestId('sync-status')).toContainText('Pending: 0');
 
   await field2.getByRole('link', { name: 'More' }).click();
+  await expect(field2.getByTestId('sync-status')).toContainText(/Last synced: (?!not yet)/);
   await field2.getByTestId('sync-now').click();
   await expect(field2.getByText('Sync finished.')).toBeVisible();
   await field2.getByRole('link', { name: 'Faults' }).click();
