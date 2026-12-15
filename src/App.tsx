@@ -10,7 +10,10 @@ import { MorePage } from './pages/MorePage';
 import { PermitsPage } from './pages/PermitsPage';
 import { ProductionPage } from './pages/ProductionPage';
 import { ReportPage } from './pages/ReportPage';
+import { readSupabaseConfig } from './sync/config';
 import { startSync } from './sync/engine';
+
+const AuthGate = lazy(() => import('./auth/AuthGate').then((module) => ({ default: module.AuthGate })));
 
 const MapPage = lazy(() => import('./pages/MapPage').then((module) => ({ default: module.MapPage })));
 
@@ -35,6 +38,17 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { message: string
 }
 
 export function App() {
+  const config = readSupabaseConfig();
+  const pilot = <PilotApp />;
+  if (!config) return pilot;
+  return (
+    <Suspense fallback={<p className="boot">Loading Turkana Water…</p>}>
+      <AuthGate config={config}>{pilot}</AuthGate>
+    </Suspense>
+  );
+}
+
+function PilotApp() {
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
 
   useEffect(() => {

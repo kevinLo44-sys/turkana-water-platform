@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Asset, Fault, MetaRow, MonthlyBalance, Permit, ProductionLog, Zone } from '../types';
+import type { Asset, Fault, MetaRow, MonthlyBalance, Permit, ProductionLog, SyncConflictRecord, Zone } from '../types';
 import type { SyncChange } from '../sync/queue';
 
 export class WaterDB extends Dexie {
@@ -11,6 +11,7 @@ export class WaterDB extends Dexie {
   permits!: Table<Permit, string>;
   outbox!: Table<SyncChange, string>;
   meta!: Table<MetaRow, string>;
+  conflicts!: Table<SyncConflictRecord, string>;
 
   constructor() {
     super('turkana-water');
@@ -23,6 +24,9 @@ export class WaterDB extends Dexie {
       permits: 'id, sourceId, expiryDate',
       outbox: 'id, status, entity, entityId',
       meta: 'key',
+    });
+    this.version(2).stores({
+      conflicts: 'id, entity, entityId, at',
     });
   }
 }

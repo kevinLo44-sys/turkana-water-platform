@@ -16,7 +16,8 @@ import { formatDateTime } from '../lib/format';
 import { createId } from '../lib/id';
 import { ASSET_TEMPLATE, PERMIT_TEMPLATE, PRODUCTION_TEMPLATE, importPermitTable, importProductionTable, type RowIssue } from '../io/templates';
 import { syncMessage } from '../sync/messages';
-import { retryFailedSync } from '../sync/engine';
+import { flushOutbox, retryFailedSync } from '../sync/engine';
+import { getSupabaseClient } from '../sync/session';
 
 export function MorePage() {
   const [role] = useRole();
@@ -29,6 +30,8 @@ export function MorePage() {
   const balances = useLiveQuery(() => db.balances.toArray(), []);
   const permits = useLiveQuery(() => db.permits.toArray(), []);
   const outbox = useLiveQuery(() => db.outbox.toArray(), []);
+  const conflicts = useLiveQuery(() => db.conflicts.orderBy('at').reverse().toArray(), []);
+  const lastSynced = useLiveQuery(() => db.meta.get('lastFlushAt'), []);
   const assetFile = useRef<HTMLInputElement>(null);
   const backupFile = useRef<HTMLInputElement>(null);
   const [message, setMessage] = useState('');
@@ -75,9 +78,44 @@ export function MorePage() {
         {role === 'manager' ? <Link to="/report">Monthly report</Link> : null}
         <Link to="/map">Asset map</Link>
       </nav>
+      {sync.mode === 'remote' ? (
+        <section className="card" data-testid="sync-status">
+          <h2>Sync</h2>
+          <p>Last synced: {lastSynced?.value ? `${formatDateTime(lastSynced.value)} EAT` : 'not yet'}.</p>
+          <p>Pending: {(outbox ?? []).filter((item) => item.status === 'pending').length}.</p>
+          <p>Errors: {(outbox ?? []).filter((item) => item.status === 'failed').length}{sync.lastError ? ` — ${sync.lastError}` : ''}.</p>
+          <div className="row">
+            <button type="button" className="btn btn-primary" data-testid="sync-now" onClick={() => void flushOutbox().then(() => setMessage('Sync finished.'))}>
+              Sync now
+            </button>
+            <button type="button" className="btn btn-ghost" onClick={() => void getSupabaseClient()?.auth.signOut()}>
+              Sign out
+            </button>
+          </div>
+        </section>
+      ) : null}
+      {sync.mode === 'remote' || (conflicts && conflicts.length > 0) ? (
+        <section className="card" data-testid="conflicts">
+          <h2>Conflicts</h2>
+          <p className="hint">When two devices edit the same record, the later update time is kept. The other edit is listed here and is not sent again.</p>
+          <ul className="plain-list">
+            {!conflicts || conflicts.length === 0 ? <li className="empty">No conflicts.</li> : null}
+            {(conflicts ?? []).slice(0, 12).map((item) => (
+              <li key={item.id} className="queue-item">
+                <strong>{item.entity}</strong> {item.entityId}
+                <span className="muted conflict-detail">This device {formatDateTime(item.localUpdatedAt)} EAT. Server {formatDateTime(item.remoteUpdatedAt)} EAT. {item.message}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <section className="card">
         <h2>This device</h2>
-        <p>Changes are stored in this browser and queued for a future server. Nothing is sent anywhere in this pilot.</p>
+        <p>
+          {sync.mode === 'remote'
+            ? 'Edits queue on this phone and sync when you have a signal. If the server copy is newer, that copy is kept and the clash is listed above.'
+            : 'Changes are stored in this browser and queued for a future server. Nothing is sent anywhere in this pilot.'}
+        </p>
         {sync.lastFlushAt ? <p className="muted">Last queue check {formatDateTime(sync.lastFlushAt)} EAT.</p> : null}
         <ul className="plain-list">
           {!outbox ? <li className="empty">Loading changes…</li> : null}

@@ -22,7 +22,7 @@ The language switch in the header is **EN** or **SW**. Kiswahili covers the fiel
 
 Stay in English unless the room asks for Kiswahili. Keep the phone in portrait.
 
-**0:00 — What this is.** Open the app. Read the banner out loud: sample data for Lodwar, not live TUWASCO records. Switch **Field** and **Manager** once. Explain that this only changes the layout on this phone. It is not a login, and no staff names are stored.
+**0:00 — What this is.** Open the app. Read the banner out loud: sample data for Lodwar, not live TUWASCO records. If a second banner is showing, the phone is signed into the sample server, and that server holds the same sample only. Do not type a real fault or a real reading. Switch **Field** and **Manager** once. Explain that this only changes the layout on this phone. It is not the account. With no server configured, no staff names are stored. Sign-in, when it appears, is an email account for the sample project. See [BACKEND.md](BACKEND.md).
 
 **0:40 — Map.** As Field, open **Map**. The boreholes, tanks, valves and pipes sit on Lodwar. Tap **Kanamkemer BH1** and show the depth and the zone. Mention **List** for when the map picture will not load, and **Offline maps** if you already downloaded tiles. Mention that a new asset can be placed with GPS or by tapping the map, and that GeoJSON and CSV go to and from QGIS.
 
@@ -54,11 +54,11 @@ Do not put customer names, account numbers, national ID numbers or staff names i
 
 ## Data protection
 
-- The pilot stores data on the phone. It does not send records to a server.
+- With no Supabase settings, the pilot stores data on the phone and does not send records to a server. If the second banner is visible, the phone is syncing the Lodwar sample to the sample project and still must not receive real records.
 - It does not ask for personal data. Photos are redrawn on the phone so the camera’s location tag is dropped. The fault location is the one the user confirms.
-- The Field / Manager switch is not an account. Anyone who can open the phone can change it.
-- Kenya’s Data Protection Act 2019 still applies once real utility data is on the device. TUWASCO is the organisation that decides the lawful basis.
-- A shared database (Supabase is the candidate: Postgres, staff logins, and a free tier large enough for one utility) should wait until there is a data processing agreement, a chosen hosting region, and real staff accounts. Do not turn that on in the room.
+- The Field / Manager switch is not an account. Anyone who can open the phone can change it. A Supabase sign-in, when configured, is the account. Field staff can edit their own faults and readings. Managers can edit the rest.
+- Kenya’s Data Protection Act 2019 still applies once real utility data is on the device or on a server. TUWASCO is the organisation that decides the lawful basis.
+- Do not load real records until there is a data processing agreement and a chosen region. [BACKEND.md](BACKEND.md) covers the free project, the secrets, and the option to self-host later. Do not turn a live database on in the room.
 - Before a demo with real records, agree who may see the phone and how the backup file will be stored. A backup is a full copy of the operational data.
 
 ## If something looks wrong in the room

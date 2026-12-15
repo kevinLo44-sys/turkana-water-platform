@@ -26,6 +26,17 @@ export interface Zone {
   name: string;
   polygon: LngLat[];
   notes: string;
+  updatedAt?: string;
+}
+
+export interface SyncConflictRecord {
+  id: string;
+  entity: string;
+  entityId: string;
+  localUpdatedAt: string;
+  remoteUpdatedAt: string;
+  message: string;
+  at: string;
 }
 
 export interface Asset {
