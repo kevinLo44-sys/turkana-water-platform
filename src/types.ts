@@ -1,4 +1,4 @@
-export type AssetType = 'borehole' | 'pipe' | 'valve' | 'meter' | 'tank' | 'pump';
+export type AssetType = 'borehole' | 'pipe' | 'valve' | 'meter' | 'tank' | 'pump' | 'hydrant' | 'kiosk' | 'sensor';
 export type AssetStatus = 'in_service' | 'intermittent' | 'out_of_service' | 'planned';
 export type FaultKind = 'leak' | 'burst' | 'no_supply' | 'low_pressure' | 'water_quality' | 'pump_failure' | 'other';
 export type FaultPriority = 'low' | 'medium' | 'high' | 'critical';
@@ -27,6 +27,16 @@ export interface Zone {
   polygon: LngLat[];
   notes: string;
   updatedAt?: string;
+}
+
+export interface AssetEditRecord {
+  id: string;
+  assetId: string;
+  at: string;
+  actor: string;
+  action: 'create' | 'update' | 'delete' | 'split';
+  before: Asset | null;
+  after: Asset | null;
 }
 
 export interface SyncConflictRecord {

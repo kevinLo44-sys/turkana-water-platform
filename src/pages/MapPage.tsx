@@ -8,7 +8,11 @@ import { importAssets, removeAsset, saveAsset } from '../db/actions';
 import { lineLengthMetres, validateAssetDraft } from '../domain/geo';
 import { DEFAULT_TILE_TEMPLATE } from '../domain/tiles';
 import { OfflineMapPanel } from '../components/OfflineMapPanel';
+import { useRole } from '../hooks/useRole';
 import { useTitle } from '../hooks/useTitle';
+import { rememberEdit, undoLastEdit } from '../db/history';
+import { snapLineEnds, splitLine } from '../domain/network';
+import { useTelemetry } from '../telemetry/useTelemetry';
 import { assetsToCsv, assetsToGeoJSON, importAssetsFromText } from '../io/transfer';
 import { ASSET_COLOUR, ASSET_STATUS_LABEL, ASSET_TYPE_LABEL, ATTRIBUTE_FIELDS, ATTRIBUTE_LABELS } from '../labels';
 import { downloadText, readTextFile } from '../lib/download';
@@ -26,6 +30,9 @@ const DEFAULT_LAYERS: MapLayers = {
   tanks: true,
   valves: true,
   meters: true,
+  hydrants: true,
+  kiosks: true,
+  sensors: true,
 };
 
 interface AssetDraft {
@@ -121,7 +128,16 @@ export function MapPage() {
     }
   });
   const [offlineMaps, setOfflineMaps] = useState(false);
+  const [role] = useRole();
   useTitle('Map');
+  const { views } = useTelemetry(assets);
+  const badges = Object.fromEntries(views.map((view) => {
+    const value = view.latest ? `${view.latest.value} ${view.latest.unit}` : 'no reading';
+    const state = view.state === 'ok' ? 'Normal' : view.state === 'low' ? 'Low' : view.state === 'high' ? 'High' : view.state === 'critical' ? 'Critical' : 'Stale';
+    return [view.sensor.assetId, `${view.sensor.name}: ${value} · ${state}. Simulated sample.`];
+  }));
+  const [editing, setEditing] = useState(false);
+  const [splitAt, setSplitAt] = useState<LngLat | null>(null);
 
   const selectedId = params.get('asset');
   const selected = assets?.find((asset) => asset.id === selectedId) ?? null;
@@ -191,7 +207,22 @@ export function MapPage() {
     setError('');
     try {
       const asset = fromDraft(draft);
+      const previous = (assets ?? []).find((item) => item.id === asset.id) ?? null;
+      if (asset.type === 'pipe' && asset.geometry.type === 'LineString') {
+        const nodes = (assets ?? [])
+          .filter((item) => item.id !== asset.id && item.geometry.type === 'Point')
+          .map((item) => item.geometry.coordinates as LngLat);
+        asset.geometry = { type: 'LineString', coordinates: snapLineEnds(asset.geometry.coordinates, nodes, 25) };
+      }
       await saveAsset(asset);
+      if (role === 'manager') {
+        await rememberEdit({
+          assetId: asset.id,
+          action: previous ? 'update' : 'create',
+          before: previous,
+          after: asset,
+        });
+      }
       setDraft(null);
       setPick(false);
       select(asset.id);
@@ -205,7 +236,9 @@ export function MapPage() {
 
   async function onDelete(asset: Asset) {
     if (!window.confirm(`Remove ${asset.name} from this device?`)) return;
+    if (role !== 'manager') return;
     const result = await removeAsset(asset.id);
+    if (result.ok) await rememberEdit({ assetId: asset.id, action: 'delete', before: asset, after: null });
     setMessage(result.ok ? 'Asset removed from this device.' : result.message);
     if (result.ok) select(null);
   }
@@ -327,6 +360,22 @@ export function MapPage() {
         ) : null}
       </div>
       {draft.type === 'pipe' ? (
+        <Field label="Vertices" wide>
+          <textarea
+            data-testid="pipe-vertices"
+            value={draft.points.map((point) => `${point[0]} ${point[1]}`).join('; ')}
+            onChange={(event) => {
+              const points = event.target.value
+                .split(';')
+                .map((pair) => pair.trim().split(/\s+/).map(Number))
+                .filter((pair) => pair.length >= 2 && pair.every((value) => Number.isFinite(value)))
+                .map((pair) => [pair[0], pair[1]] as LngLat);
+              setDraft({ ...draft, points });
+            }}
+          />
+        </Field>
+      ) : null}
+      {draft.type === 'pipe' ? (
         <p className="hint">
           {draft.points.length} points · {formatLength(lineLengthMetres(draft.points))}
           {pick ? ' Tap the map to add the next point.' : ''}
@@ -371,12 +420,12 @@ export function MapPage() {
       asset={selected}
       zone={zoneName(zones, selected.zoneId)}
       onClose={() => select(null)}
-      onEdit={() => {
+      onEdit={role === 'manager' ? () => {
         setDraft(toDraft(selected));
         setPick(false);
         setChoosing(false);
-      }}
-      onDelete={() => void onDelete(selected)}
+      } : undefined}
+      onDelete={role === 'manager' ? () => void onDelete(selected) : undefined}
       onFault={() => navigate(`/faults?asset=${selected.id}`)}
     />
   ) : null;
@@ -405,9 +454,16 @@ export function MapPage() {
           <button type="button" className="btn btn-ghost btn-small" onClick={() => void onGps().then(() => setView('map'))}>
             Locate
           </button>
-          <button type="button" className="btn btn-primary btn-small" onClick={() => { setChoosing(true); setDraft(null); }}>
-            Add asset
-          </button>
+          {role === 'manager' ? (
+            <button type="button" className="btn btn-primary btn-small" onClick={() => { setChoosing(true); setDraft(null); }}>
+              Add asset
+            </button>
+          ) : null}
+          {role === 'manager' ? (
+            <button type="button" className={editing ? 'btn btn-primary btn-small' : 'btn btn-ghost btn-small'} data-testid="edit-network" aria-pressed={editing} onClick={() => setEditing((value) => !value)}>
+              {editing ? 'Stop editing' : 'Edit network'}
+            </button>
+          ) : null}
           <button type="button" className="btn btn-ghost btn-small" onClick={() => setOfflineMaps((open) => !open)}>
             Offline maps
           </button>
@@ -451,6 +507,58 @@ export function MapPage() {
         ) : null}
         {tileProblem ? <p className="hint">Map tiles are unavailable. Download the Lodwar area while you have a signal, or use the asset list. GPS does not need a signal.</p> : null}
         {pick ? <p className="hint">Tap the map to place {draft?.type === 'pipe' ? 'the next point' : 'this asset'}.</p> : null}
+        {editing ? (
+          <div className="row" data-testid="network-tools">
+            <button type="button" className="btn btn-ghost btn-small" data-testid="add-valve" onClick={() => startCreate('valve')}>Add valve</button>
+            <button type="button" className="btn btn-ghost btn-small" data-testid="add-pipe" onClick={() => startCreate('pipe')}>Add pipe</button>
+            <button
+              type="button"
+              className="btn btn-ghost btn-small"
+              onClick={() => {
+                void undoLastEdit().then(async (edit) => {
+                  if (!edit) {
+                    setMessage('Nothing to undo.');
+                    return;
+                  }
+                  if (edit.before) await saveAsset(edit.before);
+                  else await removeAsset(edit.assetId);
+                  setMessage('Undid the last network edit.');
+                });
+              }}
+            >
+              Undo
+            </button>
+            {selected?.type === 'pipe' && selected.geometry.type === 'LineString' && splitAt ? (
+              <button
+                type="button"
+                className="btn btn-ghost btn-small"
+                data-testid="split-pipe"
+                onClick={() => {
+                  const split = splitLine(selected.geometry.type === 'LineString' ? selected.geometry.coordinates : [], splitAt, 40);
+                  if (!split) {
+                    setError('Tap closer to the pipe to split it.');
+                    return;
+                  }
+                  const now = new Date().toISOString();
+                  const updated: Asset = { ...selected, geometry: { type: 'LineString', coordinates: split.left }, updatedAt: now };
+                  const created: Asset = {
+                    ...selected,
+                    id: createId('pipe'),
+                    name: `${selected.name} (split)`,
+                    geometry: { type: 'LineString', coordinates: split.right },
+                    updatedAt: now,
+                  };
+                  void saveAsset(updated)
+                    .then(() => saveAsset(created))
+                    .then(() => rememberEdit({ assetId: selected.id, action: 'split', before: selected, after: updated }))
+                    .then(() => setMessage('Pipe split into two. Both pieces meet at the split.'));
+                }}
+              >
+                Split pipe here
+              </button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
       {view === 'map' ? (
         <div className="map-canvas">
@@ -462,11 +570,32 @@ export function MapPage() {
             draftPoints={draft?.points ?? []}
             focus={focus}
             tileUrl={tileUrl}
+            editing={editing}
+            badges={badges}
+            nodes={(assets ?? []).flatMap((asset) => (asset.geometry.type === 'Point' ? [asset.geometry.coordinates] : []))}
+            onDrawn={(kind, points) => {
+              const first = points[0];
+              setDraft({
+                id: createId(kind === 'line' ? 'pipe' : 'asset'),
+                type: kind === 'line' ? 'pipe' : 'valve',
+                name: '',
+                zoneId: zones?.[0]?.id ?? 'zone-central',
+                status: 'in_service',
+                points,
+                lat: first ? first[1].toFixed(6) : '',
+                lng: first ? first[0].toFixed(6) : '',
+                notes: '',
+                attributes: {},
+              });
+              setView('map');
+              setMessage(kind === 'line' ? 'Pipe drawn. Name it, then save. Ends snap to nearby nodes.' : 'Point placed. Choose the asset type, then save.');
+            }}
             onSelect={(id) => {
               skipMapClick.current = true;
               if (!draft) select(id);
             }}
             onMapClick={(point) => {
+              if (editing) setSplitAt(point);
               if (skipMapClick.current) {
                 skipMapClick.current = false;
                 return;
@@ -523,8 +652,8 @@ function AssetDetail({
   asset: Asset;
   zone: string;
   onClose: () => void;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
   onFault: () => void;
 }) {
   const point = asset.geometry.type === 'Point' ? asset.geometry.coordinates : null;
@@ -569,15 +698,19 @@ function AssetDetail({
       </dl>
       {asset.notes ? <p>{asset.notes}</p> : null}
       <div className="row">
-        <button type="button" className="btn btn-primary" onClick={onEdit}>
-          Edit
-        </button>
+        {onEdit ? (
+          <button type="button" className="btn btn-primary" onClick={onEdit}>
+            Edit
+          </button>
+        ) : null}
         <button type="button" className="btn btn-ghost" onClick={onFault}>
           Report a fault
         </button>
-        <button type="button" className="btn btn-danger" onClick={onDelete}>
-          Delete
-        </button>
+        {onDelete ? (
+          <button type="button" className="btn btn-danger" onClick={onDelete}>
+            Delete
+          </button>
+        ) : null}
       </div>
     </div>
   );

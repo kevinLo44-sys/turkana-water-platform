@@ -16,7 +16,10 @@ export const ASSET_TYPE_LABEL: Record<AssetType, string> = {
   valve: 'Valve',
   meter: 'Meter',
   tank: 'Tank',
-  pump: 'Pump',
+  pump: 'Pump station',
+  hydrant: 'Hydrant',
+  kiosk: 'Kiosk',
+  sensor: 'Sensor',
 };
 
 export const ASSET_STATUS_LABEL: Record<AssetStatus, string> = {
@@ -90,6 +93,7 @@ export const ATTRIBUTE_FIELDS: Record<AssetType, AttributeField[]> = {
   pipe: [
     { key: 'material', label: 'Material', placeholder: 'HDPE, uPVC or GI' },
     { key: 'diameterMm', label: 'Diameter (mm)', numeric: true },
+    { key: 'commissionedYear', label: 'Year installed', numeric: true },
   ],
   valve: [
     { key: 'valveType', label: 'Valve type', placeholder: 'sluice, air or washout' },
@@ -107,6 +111,16 @@ export const ATTRIBUTE_FIELDS: Record<AssetType, AttributeField[]> = {
   pump: [
     { key: 'dutyKw', label: 'Duty (kW)', numeric: true },
     { key: 'energySource', label: 'Energy source', placeholder: 'solar, grid, diesel or hybrid' },
+    { key: 'commissionedYear', label: 'Year installed', numeric: true },
+  ],
+  hydrant: [
+    { key: 'diameterMm', label: 'Diameter (mm)', numeric: true },
+  ],
+  kiosk: [
+    { key: 'commissionedYear', label: 'Year installed', numeric: true },
+  ],
+  sensor: [
+    { key: 'meterKind', label: 'Measures', placeholder: 'level, flow, pressure' },
   ],
 };
 
@@ -117,4 +131,7 @@ export const ASSET_COLOUR: Record<AssetType, string> = {
   valve: '#8a5a00',
   meter: '#5c4d7a',
   pipe: '#b85a24',
+  hydrant: '#9a3412',
+  kiosk: '#3f6212',
+  sensor: '#7c3aed',
 };

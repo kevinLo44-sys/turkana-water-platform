@@ -8,10 +8,24 @@ import { countFaults } from '../domain/faults';
 import { assessPermit, type AlertLevel } from '../domain/permitAlerts';
 import { monthlyProduction, preferredMonth, summariseMonth, volumeInMonth } from '../domain/waterBalance';
 import { useRole } from '../hooks/useRole';
+import { useTelemetry } from '../telemetry/useTelemetry';
 import { useTitle } from '../hooks/useTitle';
 import { FAULT_KIND_LABEL, FAULT_STATUS_LABEL, PRIORITY_LABEL } from '../labels';
 import { formatDuration, formatM3, formatMonth, formatNumber, formatPercent } from '../lib/format';
 import type { FaultPriority, FaultStatus } from '../types';
+
+function MonitoringSummary() {
+  const assets = useLiveQuery(() => db.assets.toArray(), []);
+  const { views } = useTelemetry(assets);
+  const active = views.filter((view) => view.state !== 'ok' && !view.acknowledged);
+  return (
+    <section className="card" data-testid="monitoring-summary">
+      <h2>Monitoring</h2>
+      <p className="muted">Simulated sample sensors, not a live SCADA feed. {active.length} active alarm{active.length === 1 ? '' : 's'}.</p>
+      <Link to="/monitoring">Open monitoring</Link>
+    </section>
+  );
+}
 
 const PRIORITY_RANK: Record<FaultPriority, number> = { critical: 0, high: 1, medium: 2, low: 3 };
 const LEVEL_ORDER: Record<AlertLevel, number> = { critical: 0, warning: 1, ok: 2 };
@@ -64,6 +78,7 @@ export function DashboardPage() {
         <Stat label={latestMonth ? `${formatMonth(latestMonth)} NRW` : 'NRW'} value={formatPercent(summary?.headline?.nrwPercent ?? null)} detail={summary?.headline ? formatM3(summary.headline.nrwM3) : 'No balance saved'} />
         <Stat label="Permit alerts" value={String(alerts.length)} detail={formatMonth(month)} />
       </div>
+      <MonitoringSummary />
       <div className="layout-2">
         <section className="card">
           <h2>Faults by status</h2>

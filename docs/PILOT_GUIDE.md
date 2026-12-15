@@ -34,7 +34,9 @@ Stay in English unless the room asks for Kiswahili. Keep the phone in portrait.
 
 **3:50 — Permits.** Open **Permits**. Show Napetet as expired, and Nawoitorong as above its permitted daily rate. Warnings also appear when a permit is inside 90 days of expiry, or when abstraction reaches 80% of the permitted rate.
 
-**4:30 — Dashboard, then stop.** Open **Home** (the dashboard). Active faults, average time to close, the November NRW figure, the production bars, and the permit alerts are on one screen. If there is a spare minute, open **Monthly report**, choose November 2026, and show Print or save PDF. Drinking-water quality and the metering ratio are marked “not recorded” on purpose.
+**4:30 — Dashboard, then stop.** Open **Home** (the dashboard). Active faults, average time to close, the November NRW figure, the production bars, and the permit alerts are on one screen. The monitoring card is simulated sensor data, not a live feed. If there is a spare minute, open **Monitoring** and show the central tank alarm, then **Monthly report** for November 2026 and Print or save PDF. Drinking-water quality and the metering ratio are marked “not recorded” on purpose.
+
+**If you are showing the network editor:** stay as Manager, open **Map**, and press **Edit network**. Draw or type a short pipe, add a valve, and say the change stays on the phone and can be undone. Switch back to Field and show that those tools are gone. Field staff can still report a fault.
 
 Close by saying the next step is their own data, not more sample boreholes.
 
