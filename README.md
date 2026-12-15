@@ -60,7 +60,7 @@ The workflow in `.github/workflows/pages.yml` runs the tests, builds `dist`, and
 2. Merge to `main`, or run the “Deploy GitHub Pages” workflow by hand.
 3. The site is served at `https://<user>.github.io/turkana-water-platform/`.
 
-Routes use a hash (`/#/map`), and asset URLs are relative, so the same build works at the project-site path and under `npm run preview`. Data stays in each visitor’s browser. The hosted app does not have accounts or a database.
+Routes use a hash (`/#/map`), and asset URLs are relative, so the same build works at the project-site path and under `npm run preview`. With no Supabase variables, data stays in each visitor’s browser. [docs/BACKEND.md](docs/BACKEND.md) is how to point a build at the sample project.
 
 ## Architecture
 
@@ -68,27 +68,22 @@ Routes use a hash (`/#/map`), and asset URLs are relative, so the same build wor
 React screens
     → Dexie (IndexedDB)     assets, faults, production, balances, permits, zones
     → outbox                one pending operation per record, coalesced
-    → SyncAdapter           local today; Supabase-shaped later
+    → SyncAdapter           on-device, or Supabase when env vars are set
 ```
 
 Screens talk to small save/delete functions. Those functions update IndexedDB and the outbox inside one transaction, then ask the adapter to flush if the browser is online. Domain rules (NRW, permit warnings, fault close-out, meter differences) are plain functions with no browser APIs, which is what the tests call.
 
-### Why there is no server yet
+### Server, still optional
 
-A shared database is the right second step, and [Supabase](https://supabase.com) is a sensible low-cost one: Postgres, Auth, row level security, and file storage for photos, with a free tier large enough for a single utility pilot. It is not wired up in this version.
+[Supabase](https://supabase.com) is wired up behind the same `SyncAdapter` seam (`src/sync/supabaseAdapter.ts`). Postgres holds the rows, Auth signs staff in, row level security splits managers from field staff, and fault photos go to Storage. The phone still queues edits when there is no signal, then pushes and pulls. The later `updated_at` wins, and the losing edit is listed on Data tools.
 
 - Lodwar connectivity is patchy, so the phone must keep the latest edit even when nothing can be sent.
 - TUWASCO does not yet have a data-processing arrangement. Kenya’s Data Protection Act 2019 limits cross-border transfer. Operational records should not be sent to a processor until the utility has agreed the role, the region and the contract.
-- The pilot has no live extract. Sample data does not justify a hosted database.
+- The pilot has no live extract. The optional server is loaded with that same sample, and the app says so.
 
-`SyncAdapter` in `src/sync/adapter.ts` is the seam. A later `SupabaseAdapter` implements the same `push` and `pull`. `push` sends the outbox; `pull` returns changes since a cursor. Photos should move to object storage rather than sit inside the row. Until that adapter is configured, `LocalOnlyAdapter` marks a flushed batch as held on the device instead of pretending a server exists.
+Nothing calls the server unless both `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` are set. Empty values keep `LocalOnlyAdapter`, which marks a flushed batch as held on the device. [docs/BACKEND.md](docs/BACKEND.md) is Kevin’s setup guide: create the free project, run the migrations and sample seed, and set the two GitHub secrets.
 
-Turn remote sync on only after:
-
-- utility staff accounts and row level security are in place
-- the Supabase project region is agreed (do not assume a US default)
-- photo blobs are split out of the JSON payload
-- held outbox rows are released (`releaseHeld` in `src/sync/queue.ts`) and pushed once
+Do not point this at real TUWASCO records yet. Kenya’s Data Protection Act 2019 limits cross-border transfer, and there is no processing agreement. The seed is the labelled Lodwar sample only. A later self-hosted Supabase on a TUWASCO server can use the same migrations.
 
 ### Data model
 
@@ -130,12 +125,11 @@ Managers open Monthly report, pick a month, and use Print or save PDF. The page 
 
 ## Roadmap
 
-Done in this pilot: on-device editing, a bounded Lodwar tile download, CSV templates with a row-by-row import report, backup and clear, and a printable monthly summary.
+Done in this pilot: on-device editing, a bounded Lodwar tile download, CSV templates with a row-by-row import report, backup and clear, a printable monthly summary, and an optional Supabase sync for the Lodwar sample (sign-in, row level security, photo upload, last-write-wins).
 
 Still ahead:
 
-- Supabase (or similar) adapter, utility accounts, and row level security, after a TUWASCO processing decision.
-- Photo storage separate from the outbox payload, and conflict handling when two phones edit one asset.
+- A TUWASCO processing decision before any real records go to a hosted database. Until then the sample project stays sample-only. Self-hosting on a utility server remains the on-premises option.
 - Billing import so the balance can split unbilled authorised use and apparent losses (full IWA), and so collection efficiency can be reported.
 - Zone/DMA meters, a true hours-of-supply log, and laboratory water-quality results. The 33% compliance figure is context only.
 - A native-speaker review of the Kiswahili field-screen draft, then any wording TUWASCO wants changed. Manager screens beyond the shared navigation stay in English for now.

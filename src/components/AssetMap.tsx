@@ -4,6 +4,7 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { ASSET_COLOUR } from '../labels';
 import { createCachedTileLayer } from '../map/cachedTileLayer';
+import { NetworkDraw } from './NetworkDraw';
 import type { Asset, AssetType, LngLat, Zone } from '../types';
 
 export interface MapLayers {
@@ -14,6 +15,9 @@ export interface MapLayers {
   tanks: boolean;
   valves: boolean;
   meters: boolean;
+  hydrants: boolean;
+  kiosks: boolean;
+  sensors: boolean;
 }
 
 function layerKey(type: AssetType): keyof MapLayers {
@@ -22,7 +26,19 @@ function layerKey(type: AssetType): keyof MapLayers {
   if (type === 'pump') return 'pumps';
   if (type === 'tank') return 'tanks';
   if (type === 'valve') return 'valves';
+  if (type === 'hydrant') return 'hydrants';
+  if (type === 'kiosk') return 'kiosks';
+  if (type === 'sensor') return 'sensors';
   return 'meters';
+}
+
+function badgeColour(badge: string | undefined, fallback: string): string {
+  if (!badge) return fallback;
+  if (badge.includes('Critical')) return '#9f1239';
+  if (badge.includes('Stale')) return '#6d7471';
+  if (badge.includes('Low') || badge.includes('High')) return '#b45309';
+  if (badge.includes('Normal')) return '#1f7a4d';
+  return fallback;
 }
 
 function toLatLng(point: LngLat): [number, number] {
@@ -100,9 +116,13 @@ export function AssetMap({
   draftPoints,
   focus,
   tileUrl,
+  editing = false,
+  nodes = [],
+  onDrawn,
   onSelect,
   onMapClick,
   onTileProblem,
+  badges = {},
 }: {
   zones: Zone[];
   assets: Asset[];
@@ -111,9 +131,13 @@ export function AssetMap({
   draftPoints: LngLat[];
   focus: { point: LngLat; token: number } | null;
   tileUrl: string;
+  editing?: boolean;
+  nodes?: LngLat[];
+  onDrawn?: (kind: 'point' | 'line', points: LngLat[]) => void;
   onSelect: (id: string) => void;
   onMapClick: (point: LngLat) => void;
   onTileProblem: (problem: boolean) => void;
+  badges?: Record<string, string>;
 }) {
   const lines = assets.filter((asset) => asset.type === 'pipe' && layers.pipes);
   const points = assets.filter((asset) => asset.type !== 'pipe' && layers[layerKey(asset.type)]);
@@ -137,6 +161,7 @@ export function AssetMap({
       <FlyTo focus={focus} />
       <ResizeMap />
       <ClickCatcher onMapClick={onMapClick} />
+      {editing && onDrawn ? <NetworkDraw enabled nodes={nodes} onDrawn={onDrawn} /> : null}
       {layers.zones
         ? zones.map((zone) => (
             <Polygon
@@ -154,7 +179,7 @@ export function AssetMap({
             key={asset.id}
             positions={asset.geometry.coordinates.map(toLatLng)}
             pathOptions={{
-              color: asset.status === 'out_of_service' ? '#6d7471' : ASSET_COLOUR.pipe,
+              color: asset.status === 'out_of_service' ? '#6d7471' : badgeColour(badges[asset.id], ASSET_COLOUR.pipe),
               weight: asset.id === selectedId ? 7 : 4,
               opacity: 0.95,
               dashArray: asset.status === 'out_of_service' ? '6 5' : undefined,
@@ -166,7 +191,7 @@ export function AssetMap({
               },
             }}
           >
-            <Tooltip>{asset.name}</Tooltip>
+            <Tooltip>{badges[asset.id] ?? asset.name}</Tooltip>
           </Polyline>
         ) : null,
       )}
@@ -179,7 +204,7 @@ export function AssetMap({
             pathOptions={{
               color: '#fffdf8',
               weight: asset.id === selectedId ? 3 : 2,
-              fillColor: asset.status === 'out_of_service' ? '#6d7471' : ASSET_COLOUR[asset.type],
+              fillColor: badgeColour(badges[asset.id], asset.status === 'out_of_service' ? '#6d7471' : ASSET_COLOUR[asset.type]),
               fillOpacity: 1,
             }}
             eventHandlers={{
@@ -189,7 +214,7 @@ export function AssetMap({
               },
             }}
           >
-            <Tooltip>{asset.name}</Tooltip>
+            <Tooltip>{badges[asset.id] ?? asset.name}</Tooltip>
           </CircleMarker>
         ) : null,
       )}

@@ -9,12 +9,17 @@
     "preview": "vite preview",
     "test": "vitest run",
     "lint": "eslint .",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:e2e:sync": "playwright test -c playwright.sync.config.ts",
+    "test:rls": "vitest run --config vitest.rls.config.ts",
+    "db:seed-sql": "tsx scripts/generate-seed.ts"
   },
   "engines": {
     "node": ">=20"
   },
   "dependencies": {
+    "@geoman-io/leaflet-geoman-free": "^2.20.9",
+    "@supabase/supabase-js": "^2.120.0",
     "dexie": "^4.0.11",
     "dexie-react-hooks": "^1.1.7",
     "leaflet": "^1.9.4",
@@ -32,6 +37,7 @@
     "@vitejs/plugin-react": "^4.3.4",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.75.0",
     "vite": "^6.0.6",

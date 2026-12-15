@@ -3,6 +3,7 @@ import { useLocale } from '../i18n/useLocale';
 import type { MessageKey } from '../i18n/messages';
 import { useRole } from '../hooks/useRole';
 import { useSyncStatus } from '../hooks/useSyncStatus';
+import { readSupabaseConfig } from '../sync/config';
 import { syncChip, syncMessage } from '../sync/messages';
 
 interface NavItem {
@@ -31,7 +32,7 @@ function items(role: 'field' | 'manager', compact: boolean, t: (key: MessageKey)
     { to: '/permits', label: t('nav.permits') },
   ];
   if (role === 'manager') {
-    return [{ to: '/dashboard', label: t('nav.dashboard') }, ...links, { to: '/report', label: t('nav.report') }, { to: '/more', label: t('nav.tools') }];
+    return [{ to: '/dashboard', label: t('nav.dashboard') }, ...links, { to: '/monitoring', label: t('nav.monitoring') }, { to: '/report', label: t('nav.report') }, { to: '/more', label: t('nav.tools') }];
   }
   return [...links, { to: '/more', label: t('nav.tools') }];
 }
@@ -121,6 +122,7 @@ export function Shell() {
         </div>
       </header>
       <p className="banner">{t('banner')}</p>
+      {readSupabaseConfig() ? <p className="banner banner-server" data-testid="sample-server-banner">{t('banner.server')}</p> : null}
       <div className="body">
         <NavList className="sidebar" label="Primary" links={items(role, false, t)} />
         <main id="content" className={isMap ? 'main main-map' : 'main'}>

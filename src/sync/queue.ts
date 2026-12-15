@@ -28,11 +28,22 @@ export interface PushFailure {
   error: string;
 }
 
+export interface PushConflict {
+  id: string;
+  entity: EntityName;
+  entityId: string;
+  localUpdatedAt: string;
+  remoteUpdatedAt: string;
+  message: string;
+  at: string;
+}
+
 export interface PushResult {
   heldIds: string[];
   syncedIds: string[];
   failed: PushFailure[];
   revisions: Record<string, number>;
+  conflicts?: PushConflict[];
 }
 
 const OPEN: OutboxStatus[] = ['pending', 'held', 'failed'];

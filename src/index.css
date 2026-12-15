@@ -109,6 +109,16 @@ img { max-width: 100%; }
   text-align: center;
   font-size: 0.85rem;
 }
+.banner-server { background: #f3efe6; }
+
+.sign-in {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+.sign-in .card { width: min(440px, 100%); display: grid; gap: 12px; }
+.sign-in .banner { border-radius: 8px; }
 
 .body { flex: 1; min-height: 0; display: flex; }
 .main { flex: 1; min-width: 0; min-height: 0; overflow: auto; padding: 16px 16px 24px; }
@@ -310,7 +320,20 @@ th { font-size: 0.8rem; color: var(--ink-soft); font-weight: 600; }
   color: var(--teal-dark);
   font-weight: 650;
 }
+.spark { width: 100%; height: 48px; }
+.gauge { height: 14px; background: #efe8dc; border-radius: 99px; overflow: hidden; }
+.gauge span { display: block; height: 100%; background: #0f5c58; }
+.stat-value { font-size: 1.5rem; margin: 4px 0; }
+.sensor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.sensor-tile { border: 2px solid transparent; border-radius: 12px; padding: 10px 12px; background: #f7f4ee; }
+.sensor-tile p, .sensor-tile span { margin: 0; font-size: 0.85rem; }
+.sensor-tile strong { display: block; margin: 4px 0; font-size: 1.15rem; }
+.sensor-tile.state-ok { border-color: #1f7a4d; background: #e7f5ee; }
+.sensor-tile.state-low, .sensor-tile.state-high { border-color: #b45309; background: #fff4e5; }
+.sensor-tile.state-critical { border-color: #9f1239; background: #fde8ee; }
+.sensor-tile.state-stale { border-color: #6d7471; background: #f1f0ee; }
 .queue-item { padding: 8px 0; border-bottom: 1px solid var(--line); }
+.conflict-detail { display: block; margin-top: 4px; }
 code { font-size: 0.85em; }
 
 .map-page { flex: 1; min-height: 0; display: flex; flex-direction: column; position: relative; }
