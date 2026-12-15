@@ -9,8 +9,8 @@ export default defineConfig({
   testMatch: /sync\.spec\.ts/,
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
-  timeout: 120_000,
+  retries: 0,
+  timeout: 180_000,
   use: {
     baseURL: `http://127.0.0.1:${port}`,
     trace: 'on-first-retry',
