@@ -6,6 +6,7 @@ import { useRole } from './hooks/useRole';
 import { BalancePage } from './pages/BalancePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FaultsPage } from './pages/FaultsPage';
+import { MonitoringPage } from './pages/MonitoringPage';
 import { MorePage } from './pages/MorePage';
 import { PermitsPage } from './pages/PermitsPage';
 import { ProductionPage } from './pages/ProductionPage';
@@ -86,6 +87,7 @@ function PilotApp() {
             <Route path="/permits" element={<PermitsPage />} />
             <Route path="/report" element={<ReportPage />} />
             <Route path="/more" element={<MorePage />} />
+            <Route path="/monitoring" element={<MonitoringPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

@@ -32,7 +32,7 @@ function items(role: 'field' | 'manager', compact: boolean, t: (key: MessageKey)
     { to: '/permits', label: t('nav.permits') },
   ];
   if (role === 'manager') {
-    return [{ to: '/dashboard', label: t('nav.dashboard') }, ...links, { to: '/report', label: t('nav.report') }, { to: '/more', label: t('nav.tools') }];
+    return [{ to: '/dashboard', label: t('nav.dashboard') }, ...links, { to: '/monitoring', label: t('nav.monitoring') }, { to: '/report', label: t('nav.report') }, { to: '/more', label: t('nav.tools') }];
   }
   return [...links, { to: '/more', label: t('nav.tools') }];
 }

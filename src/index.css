@@ -320,6 +320,10 @@ th { font-size: 0.8rem; color: var(--ink-soft); font-weight: 600; }
   color: var(--teal-dark);
   font-weight: 650;
 }
+.spark { width: 100%; height: 48px; }
+.gauge { height: 14px; background: #efe8dc; border-radius: 99px; overflow: hidden; }
+.gauge span { display: block; height: 100%; background: #0f5c58; }
+.stat-value { font-size: 1.5rem; margin: 4px 0; }
 .queue-item { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .conflict-detail { display: block; margin-top: 4px; }
 code { font-size: 0.85em; }
