@@ -324,6 +324,14 @@ th { font-size: 0.8rem; color: var(--ink-soft); font-weight: 600; }
 .gauge { height: 14px; background: #efe8dc; border-radius: 99px; overflow: hidden; }
 .gauge span { display: block; height: 100%; background: #0f5c58; }
 .stat-value { font-size: 1.5rem; margin: 4px 0; }
+.sensor-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); gap: 8px; }
+.sensor-tile { border: 2px solid transparent; border-radius: 12px; padding: 10px 12px; background: #f7f4ee; }
+.sensor-tile p, .sensor-tile span { margin: 0; font-size: 0.85rem; }
+.sensor-tile strong { display: block; margin: 4px 0; font-size: 1.15rem; }
+.sensor-tile.state-ok { border-color: #1f7a4d; background: #e7f5ee; }
+.sensor-tile.state-low, .sensor-tile.state-high { border-color: #b45309; background: #fff4e5; }
+.sensor-tile.state-critical { border-color: #9f1239; background: #fde8ee; }
+.sensor-tile.state-stale { border-color: #6d7471; background: #f1f0ee; }
 .queue-item { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .conflict-detail { display: block; margin-top: 4px; }
 code { font-size: 0.85em; }

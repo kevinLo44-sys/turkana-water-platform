@@ -1,5 +1,9 @@
+import { readingState } from './alarms';
 import type { Asset } from '../types';
 import type { SensorDefinition } from '../telemetry/types';
+
+/** Hours since the silent sensor last reported. Past the three-hour stale window, still a real timestamp. */
+export const STALE_LAG_HOURS = 8;
 
 /** Diurnal factor, higher in the morning and evening. Hour is 0–23 in East Africa Time. */
 export function diurnalFactor(hour: number): number {
@@ -34,8 +38,8 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
       kind: 'tank_level',
       unit: '%',
       low: 25,
-      high: 95,
-      criticalLow: 10,
+      high: 98,
+      criticalLow: 12,
       criticalHigh: null,
       staleAfterMinutes: 180,
       pattern: 'tank',
@@ -48,10 +52,10 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
       name: 'Central borehole flow',
       kind: 'flow',
       unit: 'm³/h',
-      low: 4,
-      high: 28,
+      low: 3,
+      high: 30,
       criticalLow: 1,
-      criticalHigh: 40,
+      criticalHigh: 45,
       staleAfterMinutes: 180,
       pattern: 'flow',
     });
@@ -61,9 +65,9 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
       name: 'Central borehole water level',
       kind: 'water_level',
       unit: 'm',
-      low: 30,
+      low: 28,
       high: null,
-      criticalLow: 20,
+      criticalLow: 22,
       criticalHigh: null,
       staleAfterMinutes: 180,
       pattern: 'level',
@@ -78,7 +82,7 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
       unit: 'bar',
       low: 1.2,
       high: 6,
-      criticalLow: 0.6,
+      criticalLow: 0.8,
       criticalHigh: 8,
       staleAfterMinutes: 180,
       pattern: 'pressure',
@@ -95,7 +99,7 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
       high: null,
       criticalLow: null,
       criticalHigh: null,
-      staleAfterMinutes: 180,
+      staleAfterMinutes: 360,
       pattern: 'pump',
     });
   }
@@ -110,7 +114,7 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
       high: 1.5,
       criticalLow: 0.1,
       criticalHigh: 2,
-      staleAfterMinutes: 180,
+      staleAfterMinutes: 360,
       pattern: 'chlorine',
     });
     sensors.push({
@@ -123,7 +127,7 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
       high: null,
       criticalLow: null,
       criticalHigh: null,
-      staleAfterMinutes: 180,
+      staleAfterMinutes: 360,
       pattern: 'power',
     });
   }
@@ -148,19 +152,19 @@ export function sampleSensors(assets: Asset[]): SensorDefinition[] {
 export function simulatedValue(pattern: SensorDefinition['pattern'], at: Date, now: Date = new Date()): number | null {
   if (pattern === 'stale') {
     const ageHours = (now.getTime() - at.getTime()) / 3_600_000;
-    if (ageHours < 72) return null;
+    if (ageHours + 1e-9 < STALE_LAG_HOURS) return null;
     return 2.4;
   }
   const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: 'Africa/Nairobi' }).format(at));
   const day = diurnalFactor(hour);
   if (pattern === 'low') return 18;
-  if (pattern === 'tank') return Math.round(40 + day * 45);
-  if (pattern === 'flow') return Math.round((6 + day * 16) * 10) / 10;
-  if (pattern === 'level') return Math.round((48 - day * 6) * 10) / 10;
-  if (pattern === 'pressure') return hour === 14 ? 0.4 : Math.round((2.2 + day * 1.4) * 10) / 10;
-  if (pattern === 'pump') return day > 0.7 ? 1 : 0;
-  if (pattern === 'chlorine') return Math.round((0.4 + day * 0.3) * 100) / 100;
-  if (pattern === 'power') return hour >= 18 || hour < 6 ? 1 : 0;
+  if (pattern === 'tank') return Math.round(64 + day * 12);
+  if (pattern === 'flow') return Math.round((11 + day * 4) * 10) / 10;
+  if (pattern === 'level') return Math.round((44 - day * 2) * 10) / 10;
+  if (pattern === 'pressure') return hour === 14 ? 0.45 : Math.round((2.6 + day * 0.5) * 10) / 10;
+  if (pattern === 'pump') return 1;
+  if (pattern === 'chlorine') return Math.round((0.45 + day * 0.15) * 100) / 100;
+  if (pattern === 'power') return 0;
   return null;
 }
 
@@ -172,5 +176,31 @@ export function simulatedSeries(sensor: SensorDefinition, now: Date, hours: numb
     if (value == null) continue;
     points.push({ at: new Date(time).toISOString(), value });
   }
+  if (sensor.pattern !== 'stale') {
+    const current = simulatedValue(sensor.pattern, now, now);
+    const last = points.at(-1);
+    if (current != null && (!last || Math.abs(Date.parse(last.at) - now.getTime()) > 1_000)) {
+      points.push({ at: now.toISOString(), value: current });
+    }
+  }
   return points;
+}
+
+export interface SimulatedPoint {
+  sensor: SensorDefinition;
+  at: string | null;
+  value: number | null;
+  state: ReturnType<typeof readingState> | 'stale';
+}
+
+/** Latest simulated point for each sensor, judged at `now`. */
+export function simulatedSnapshot(sensors: SensorDefinition[], now: Date): SimulatedPoint[] {
+  return sensors.map((sensor) => {
+    const series = simulatedSeries(sensor, now, 48);
+    const latest = series.at(-1) ?? null;
+    const state = latest
+      ? readingState({ value: latest.value, at: latest.at, now: now.toISOString(), thresholds: sensor })
+      : 'stale';
+    return { sensor, at: latest?.at ?? null, value: latest?.value ?? null, state };
+  });
 }

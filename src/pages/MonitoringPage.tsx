@@ -47,6 +47,18 @@ export function MonitoringPage() {
         <article className="stat"><p>Acknowledged</p><strong>{alarms.length - active.length}</strong></article>
         <article className="stat"><p>Sensors</p><strong>{views.length}</strong></article>
       </div>
+      <section className="card" data-testid="live-sensors">
+        <h2>Live sensors</h2>
+        <div className="sensor-grid">
+          {views.map((view) => (
+            <article key={view.sensor.id} className={`sensor-tile state-${view.state}`}>
+              <p>{view.sensor.name}</p>
+              <strong>{sensorDisplay(view)}</strong>
+              <span>{STATE_LABEL[view.state]}</span>
+            </article>
+          ))}
+        </div>
+      </section>
       <div className="row" role="group" aria-label="Trend range">
         {([[24, '24 hours'], [168, '7 days'], [720, '30 days']] as const).map(([value, label]) => (
           <button key={value} type="button" className={hours === value ? 'btn btn-primary btn-small' : 'btn btn-ghost btn-small'} onClick={() => setHours(value)}>{label}</button>
@@ -118,9 +130,7 @@ export function MonitoringPage() {
 function SensorCard({ view, readings, hours }: { view: SensorView; readings: Array<{ at: string; value: number }>; hours: number }) {
   const cutoff = Date.now() - hours * 3_600_000;
   const series = useMemo(() => readings.filter((reading) => Date.parse(reading.at) >= cutoff).sort((a, b) => a.at.localeCompare(b.at)), [readings, cutoff]);
-  const display = view.sensor.kind === 'pump_status' || view.sensor.kind === 'power'
-    ? (view.latest?.value ? 'On' : 'Off')
-    : view.latest ? `${view.latest.value} ${view.latest.unit}` : '—';
+  const display = sensorDisplay(view);
   return (
     <article className="card" data-testid={`sensor-${view.sensor.id}`}>
       <h3>{view.sensor.name}</h3>
@@ -129,8 +139,16 @@ function SensorCard({ view, readings, hours }: { view: SensorView; readings: Arr
       {view.sensor.kind === 'tank_level' && view.latest ? <div className="gauge" aria-hidden="true"><span style={{ width: `${Math.max(0, Math.min(100, view.latest.value))}%` }} /></div> : null}
       <Sparkline points={series.map((point) => point.value)} />
       <p className="hint">Last seen {view.latest ? `${formatDateTime(view.latest.at)} EAT` : 'never'}.</p>
+      {view.sensor.id === 'sensor-pressure-kanamkemer' ? <p className="hint">The example burst is the 14:00–15:00 EAT hour. Outside that hour this sensor stays in its normal band.</p> : null}
     </article>
   );
+}
+
+function sensorDisplay(view: SensorView): string {
+  if (!view.latest) return '—';
+  if (view.sensor.kind === 'pump_status') return view.latest.value ? 'On' : 'Off';
+  if (view.sensor.kind === 'power') return view.latest.value ? 'Generator' : 'On grid';
+  return `${view.latest.value} ${view.latest.unit}`;
 }
 
 function Sparkline({ points }: { points: number[] }) {

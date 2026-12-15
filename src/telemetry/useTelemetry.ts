@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db';
 import { readingState, type AlarmState } from '../domain/alarms';
@@ -6,12 +6,12 @@ import { sampleSensors, simulatedSeries } from '../domain/simulate';
 import type { Asset } from '../types';
 import type { SensorDefinition, StoredReading } from './types';
 
+const SIMULATED_VERSION = '2';
+
 export async function ensureSimulatedTelemetry(assets: Asset[]): Promise<void> {
   const sensors = sampleSensors(assets);
   if (sensors.length === 0) return;
   const flagged = await db.meta.get('telemetrySimulated');
-  await db.sensors.bulkPut(sensors);
-  if (flagged?.value === '1') return;
   const now = new Date();
   const rows: StoredReading[] = [];
   for (const sensor of sensors) {
@@ -26,10 +26,12 @@ export async function ensureSimulatedTelemetry(assets: Asset[]): Promise<void> {
       });
     }
   }
-  await db.transaction('rw', db.readings, db.meta, async () => {
+  await db.transaction('rw', [db.sensors, db.readings, db.meta], async () => {
+    await db.sensors.bulkPut(sensors);
+    if (flagged?.value === SIMULATED_VERSION) return;
     await db.readings.where('source').equals('simulated').delete();
     if (rows.length) await db.readings.bulkAdd(rows);
-    await db.meta.put({ key: 'telemetrySimulated', value: '1' });
+    await db.meta.put({ key: 'telemetrySimulated', value: SIMULATED_VERSION });
   });
 }
 
@@ -45,9 +47,18 @@ export function useTelemetry(assets: Asset[] | undefined) {
   const sensors = useLiveQuery(() => db.sensors.toArray(), []);
   const readings = useLiveQuery(() => db.readings.toArray(), []);
   const acks = useLiveQuery(() => db.alarmAcks.toArray(), []);
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
-    if (assets && assets.length) void ensureSimulatedTelemetry(assets);
+    if (!assets?.length) return undefined;
+    let cancel = false;
+    setSettled(false);
+    void ensureSimulatedTelemetry(assets).then(() => {
+      if (!cancel) setSettled(true);
+    });
+    return () => {
+      cancel = true;
+    };
   }, [assets]);
 
   const views = useMemo(() => {
@@ -69,5 +80,5 @@ export function useTelemetry(assets: Asset[] | undefined) {
     });
   }, [sensors, readings, acks]);
 
-  return { ready: Boolean(sensors && readings && acks), views, readings: readings ?? [] };
+  return { ready: settled && Boolean(sensors && readings && acks && readings.length > 0), views, readings: readings ?? [] };
 }

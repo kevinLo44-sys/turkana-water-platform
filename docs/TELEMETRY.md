@@ -4,7 +4,7 @@ The Monitoring screen is for managers. It is **simulated sample data** for the l
 
 ## What the sample shows
 
-- Tank level, as a percent and a fill gauge. Central tank is held low so an alarm is always visible in the sample.
+- A normal operating day. Most sensors stay in their normal band. The sample alarms are the central tank held low, the Kanamkemer pressure drop during 14:00–15:00 EAT, and the Napetet pressure sensor that last reported eight hours ago.
 - Flow at the central borehole, in cubic metres per hour, with a morning and evening rise.
 - Pressure at the Kanamkemer inlet. During the 14:00 hour in East Africa Time the sample pressure drops, standing in for the example burst.
 - Pump on or off, borehole water level, chlorine residual at Napetet, and whether the Napetet generator is running.
