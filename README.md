@@ -15,6 +15,9 @@ Residents are not users. The role switch is a local display choice (field staff 
 5. **Permit register.** A Water Resources Authority-style permit per source: permitted m³/day, expiry, and warnings when abstraction nears the permitted rate or a permit is near expiry (90 days) or very near expiry (30 days).
 6. **Manager dashboard.** Active faults by status and priority, average time to close, production trend, NRW and permit alerts.
 7. **Monthly report.** A print-to-PDF summary for one month: production, the water balance, fault KPIs and permit status, with the WASREB indicators this pilot can actually fill. CSV export of the tables behind it.
+8. **Solar pump status.** Each borehole and pump has a hand-entered status (`running`, `low_power`, `off`, `fault`) with optional panel notes and hours run today. Field staff can update it offline. The map colours the pump marker, and Monitoring has a compact Pumps panel. Sample statuses are labelled simulated. A later telemetry feed can use the existing `pump_status` reading type.
+9. **SMS fault reporting.** A manager inbox for short texts such as `LEAK NAPETET` or `HAKUNA MAJI KANAMKEMER`. The in-app simulator runs the whole flow without a gateway. See [docs/SMS.md](docs/SMS.md).
+10. **M-Pesa reference log.** Staff type a 10-character confirmation code, amount, date and purpose at a kiosk. Managers see daily and monthly totals and a CSV export. There is no Safaricom Daraja connection yet. See [docs/PAYMENTS.md](docs/PAYMENTS.md).
 
 The sample November 2026 balance is 18,600 m³ in and 8,928 m³ authorised, which is **52% NRW**, in the same region as the WASREB 2024/25 figure for this utility. That match is deliberate and still sample data.
 
@@ -95,6 +98,9 @@ Do not point this at real TUWASCO records yet. Kenya’s Data Protection Act 201
 | Production log | borehole, date, meter reading, volume m³, pump hours, water level, energy |
 | Monthly balance | `YYYY-MM`, zone or whole system, system input m³, billed/authorised m³ |
 | Permit | source, permit number, holder, m³/day, issued, expiry |
+| Pump status | borehole or pump, `running` \| `low_power` \| `off` \| `fault`, panel notes, hours today, last checked |
+| SMS report | reference, body, keyword, place, sender hash, last 3 digits, `pending` \| `approved` \| `merged` \| `rejected` |
+| Payment | kiosk, M-Pesa code, amount KES, date, purpose |
 | Outbox | entity, operation, payload, revision, status `pending` \| `held` \| `failed` |
 
 Identifiers are strings. Times are ISO-8601. Production dates and permit dates are `YYYY-MM-DD`. Coordinates are WGS84 in GeoJSON order: longitude, then latitude.

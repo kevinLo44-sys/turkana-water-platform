@@ -1,4 +1,4 @@
-export type EntityName = 'asset' | 'fault' | 'productionLog' | 'balance' | 'permit' | 'zone';
+export type EntityName = 'asset' | 'fault' | 'productionLog' | 'balance' | 'permit' | 'zone' | 'pumpStatus' | 'smsReport' | 'payment';
 export type SyncOperation = 'create' | 'update' | 'delete';
 export type OutboxStatus = 'pending' | 'held' | 'failed';
 

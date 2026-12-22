@@ -8,6 +8,8 @@ import { DashboardPage } from './pages/DashboardPage';
 import { FaultsPage } from './pages/FaultsPage';
 import { MonitoringPage } from './pages/MonitoringPage';
 import { MorePage } from './pages/MorePage';
+import { PaymentsPage } from './pages/PaymentsPage';
+import { SmsPage } from './pages/SmsPage';
 import { PermitsPage } from './pages/PermitsPage';
 import { ProductionPage } from './pages/ProductionPage';
 import { ReportPage } from './pages/ReportPage';
@@ -88,6 +90,8 @@ function PilotApp() {
             <Route path="/report" element={<ReportPage />} />
             <Route path="/more" element={<MorePage />} />
             <Route path="/monitoring" element={<MonitoringPage />} />
+            <Route path="/sms" element={<SmsPage />} />
+            <Route path="/payments" element={<PaymentsPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>

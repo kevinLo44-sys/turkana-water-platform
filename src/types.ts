@@ -5,6 +5,10 @@ export type FaultPriority = 'low' | 'medium' | 'high' | 'critical';
 export type FaultStatus = 'open' | 'assigned' | 'in_progress' | 'closed';
 export type EnergySource = 'solar' | 'grid' | 'diesel' | 'hybrid';
 export type Role = 'field' | 'manager';
+export type PumpRunStatus = 'running' | 'low_power' | 'off' | 'fault';
+export type PumpStatusSource = 'manual' | 'simulated' | 'telemetry';
+export type SmsReportStatus = 'pending' | 'approved' | 'merged' | 'rejected';
+export type PaymentPurpose = 'water_sales' | 'connection' | 'bill';
 
 /** GeoJSON axis order: longitude, then latitude. */
 export type LngLat = [number, number];
@@ -111,6 +115,51 @@ export interface Permit {
   permittedDailyM3: number;
   issuedDate: string;
   expiryDate: string;
+  notes: string;
+  updatedAt: string;
+}
+
+export interface PumpStatus {
+  id: string;
+  assetId: string;
+  status: PumpRunStatus;
+  panelNotes: string;
+  hoursRunToday: number | null;
+  lastCheckedBy: string;
+  lastCheckedAt: string | null;
+  statusSince: string;
+  source: PumpStatusSource;
+  notes: string;
+  updatedAt: string;
+}
+
+export interface SmsReport {
+  id: string;
+  reference: string;
+  body: string;
+  keyword: FaultKind | null;
+  locationText: string;
+  zoneId: string | null;
+  assetId: string | null;
+  latitude: number;
+  longitude: number;
+  senderHash: string;
+  senderLast3: string;
+  receivedAt: string;
+  status: SmsReportStatus;
+  faultId: string | null;
+  reviewNotes: string;
+  updatedAt: string;
+}
+
+export interface PaymentLog {
+  id: string;
+  assetId: string | null;
+  zoneId: string | null;
+  mpesaCode: string;
+  amountKes: number;
+  paidOn: string;
+  purpose: PaymentPurpose;
   notes: string;
   updatedAt: string;
 }

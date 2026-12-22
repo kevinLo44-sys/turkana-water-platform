@@ -23,4 +23,7 @@ export const ENTITY_TABLE: Record<EntityName, string> = {
   productionLog: 'production_logs',
   balance: 'monthly_balances',
   permit: 'permits',
+  pumpStatus: 'pump_statuses',
+  smsReport: 'sms_reports',
+  payment: 'payments',
 };

@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Asset, AssetEditRecord, Fault, MetaRow, MonthlyBalance, Permit, ProductionLog, SyncConflictRecord, Zone } from '../types';
+import type { Asset, AssetEditRecord, Fault, MetaRow, MonthlyBalance, PaymentLog, Permit, ProductionLog, PumpStatus, SmsReport, SyncConflictRecord, Zone } from '../types';
 import type { AlarmAck, SensorDefinition, StoredReading } from '../telemetry/types';
 import type { SyncChange } from '../sync/queue';
 
@@ -17,6 +17,9 @@ export class WaterDB extends Dexie {
   readings!: Table<StoredReading, string>;
   alarmAcks!: Table<AlarmAck, string>;
   assetEdits!: Table<AssetEditRecord, string>;
+  pumpStatuses!: Table<PumpStatus, string>;
+  smsReports!: Table<SmsReport, string>;
+  payments!: Table<PaymentLog, string>;
 
   constructor() {
     super('turkana-water');
@@ -38,6 +41,11 @@ export class WaterDB extends Dexie {
       readings: 'id, sensorId, at, source',
       alarmAcks: 'id',
       assetEdits: 'id, assetId, at',
+    });
+    this.version(4).stores({
+      pumpStatuses: 'id, assetId, status, statusSince',
+      smsReports: 'id, status, receivedAt, reference',
+      payments: 'id, assetId, zoneId, paidOn, mpesaCode',
     });
   }
 }

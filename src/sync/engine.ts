@@ -56,6 +56,12 @@ function tableFor(entity: EntityName): Table<{ id: string }, string> {
       return db.balances;
     case 'permit':
       return db.permits;
+    case 'pumpStatus':
+      return db.pumpStatuses;
+    case 'smsReport':
+      return db.smsReports;
+    case 'payment':
+      return db.payments;
   }
 }
 
@@ -73,7 +79,7 @@ async function pullRemote(): Promise<void> {
   const conflicts: PushConflict[] = [];
   await db.transaction(
     'rw',
-    [db.zones, db.assets, db.faults, db.productionLogs, db.balances, db.permits, db.outbox, db.conflicts, db.meta],
+    [db.zones, db.assets, db.faults, db.productionLogs, db.balances, db.permits, db.pumpStatuses, db.smsReports, db.payments, db.outbox, db.conflicts, db.meta],
     async () => {
       let queue = await db.outbox.toArray();
       for (const change of pulled.changes) {

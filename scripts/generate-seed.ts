@@ -108,6 +108,24 @@ for (const permit of data.permits) {
   );
 }
 
+for (const row of data.pumpStatuses) {
+  lines.push(
+    `insert into public.pump_statuses (id, asset_id, status, panel_notes, hours_run_today, last_checked_by, last_checked_at, status_since, source, notes, created_by, updated_at) values (${text(row.id)}, ${text(row.assetId)}, ${text(row.status)}, ${text(row.panelNotes)}, ${num(row.hoursRunToday)}, ${text(row.lastCheckedBy)}, ${text(row.lastCheckedAt)}, ${text(row.statusSince)}, ${text(row.source)}, ${text(row.notes)}, '${MANAGER}', ${text(row.updatedAt)});`,
+  );
+}
+
+for (const row of data.smsReports) {
+  lines.push(
+    `insert into public.sms_reports (id, reference, body, keyword, location_text, zone_id, asset_id, latitude, longitude, sender_hash, sender_last3, received_at, status, fault_id, review_notes, created_by, updated_at) values (${text(row.id)}, ${text(row.reference)}, ${text(row.body)}, ${text(row.keyword)}, ${text(row.locationText)}, ${text(row.zoneId)}, ${text(row.assetId)}, ${num(row.latitude)}, ${num(row.longitude)}, ${text(row.senderHash)}, ${text(row.senderLast3)}, ${text(row.receivedAt)}, ${text(row.status)}, ${text(row.faultId)}, ${text(row.reviewNotes)}, '${MANAGER}', ${text(row.updatedAt)});`,
+  );
+}
+
+for (const row of data.payments) {
+  lines.push(
+    `insert into public.payments (id, asset_id, zone_id, mpesa_code, amount_kes, paid_on, purpose, notes, created_by, updated_at) values (${text(row.id)}, ${text(row.assetId)}, ${text(row.zoneId)}, ${text(row.mpesaCode)}, ${num(row.amountKes)}, ${text(row.paidOn)}, ${text(row.purpose)}, ${text(row.notes)}, '${MANAGER}', ${text(row.updatedAt)});`,
+  );
+}
+
 lines.push('commit;');
 lines.push('');
 writeFileSync(new URL('../supabase/seed.sql', import.meta.url), `${lines.join('\n')}\n`);

@@ -1,5 +1,7 @@
 import { enumerateDates } from '../domain/dates';
 import { lineLengthMetres } from '../domain/geo';
+import { pumpStatusId } from '../domain/pumps';
+import { senderLast3 } from '../domain/sms';
 import type {
   Asset,
   AssetStatus,
@@ -7,9 +9,12 @@ import type {
   Fault,
   LineGeometry,
   MonthlyBalance,
+  PaymentLog,
   Permit,
   PointGeometry,
   ProductionLog,
+  PumpStatus,
+  SmsReport,
   Zone,
 } from '../types';
 
@@ -25,6 +30,9 @@ export interface SampleData {
   productionLogs: ProductionLog[];
   balances: MonthlyBalance[];
   permits: Permit[];
+  pumpStatuses: PumpStatus[];
+  smsReports: SmsReport[];
+  payments: PaymentLog[];
 }
 
 const ZONE_IDS = ['zone-central', 'zone-kanamkemer', 'zone-nakwamekwi', 'zone-napetet'] as const;
@@ -320,6 +328,18 @@ function buildAssets(): Asset[] {
       valveType: 'washout',
       diameterMm: 100,
     }),
+    asset('kiosk-central', 'kiosk', 'Lodwar Central kiosk', 'zone-central', 'in_service', point(35.5972, 3.1182), {
+      commissionedYear: 2020,
+    }, 'Sample water point. No customer names are stored.'),
+    asset('kiosk-kanamkemer', 'kiosk', 'Kanamkemer kiosk', 'zone-kanamkemer', 'in_service', point(35.5868, 3.1042), {
+      commissionedYear: 2019,
+    }, 'Sample water point. No customer names are stored.'),
+    asset('kiosk-nakwamekwi', 'kiosk', 'Nakwamekwi kiosk', 'zone-nakwamekwi', 'in_service', point(35.6112, 3.1394), {
+      commissionedYear: 2021,
+    }, 'Sample water point. No customer names are stored.'),
+    asset('kiosk-napetet', 'kiosk', 'Napetet kiosk', 'zone-napetet', 'in_service', point(35.5774, 3.1292), {
+      commissionedYear: 2018,
+    }, 'Sample water point. No customer names are stored.'),
     pipe('pipe-central', 'Central distribution ring', 'zone-central', 'in_service', [
       [35.594, 3.1215],
       [35.596, 3.117],
@@ -581,6 +601,121 @@ function buildPermits(): Permit[] {
   ];
 }
 
+function pumpStatus(
+  assetId: string,
+  status: PumpStatus['status'],
+  hoursRunToday: number | null,
+  statusSince: string,
+  panelNotes: string,
+  lastCheckedAt: string,
+): PumpStatus {
+  return {
+    id: pumpStatusId(assetId),
+    assetId,
+    status,
+    panelNotes,
+    hoursRunToday,
+    lastCheckedBy: 'Production crew',
+    lastCheckedAt,
+    statusSince,
+    source: 'simulated',
+    notes: 'Simulated sample pump status, not a live inverter reading.',
+    updatedAt: lastCheckedAt,
+  };
+}
+
+function buildPumpStatuses(): PumpStatus[] {
+  return [
+    pumpStatus('pump-central', 'running', 7.5, '2026-12-14T04:00:00.000Z', 'Hybrid set on solar while the sun is up.', '2026-12-14T07:10:00.000Z'),
+    pumpStatus('bh-central', 'running', 7.5, '2026-12-14T04:00:00.000Z', 'Same sample status as the central pump.', '2026-12-14T07:10:00.000Z'),
+    pumpStatus('pump-kanamkemer', 'running', 6.0, '2026-12-14T05:00:00.000Z', 'Grid supply holding.', '2026-12-14T07:20:00.000Z'),
+    pumpStatus('bh-kanamkemer', 'running', 6.0, '2026-12-14T05:00:00.000Z', 'Grid borehole. Simulated sample.', '2026-12-14T07:20:00.000Z'),
+    pumpStatus('pump-nakwamekwi-1', 'running', 8.0, '2026-12-14T04:30:00.000Z', 'Solar array clear. Inverter normal.', '2026-12-14T08:00:00.000Z'),
+    pumpStatus('bh-nakwamekwi-1', 'running', 8.0, '2026-12-14T04:30:00.000Z', 'Solar borehole. Simulated sample.', '2026-12-14T08:00:00.000Z'),
+    pumpStatus('pump-nakwamekwi-2', 'fault', 0, '2026-12-10T08:30:00.000Z', 'Contactor will not hold. Waiting on the store.', '2026-12-13T09:00:00.000Z'),
+    pumpStatus('bh-nakwamekwi-2', 'fault', 0, '2026-12-10T08:30:00.000Z', 'Pump fault. Borehole itself is available.', '2026-12-13T09:00:00.000Z'),
+    pumpStatus('pump-nawoitorong', 'low_power', 3.5, '2026-12-14T09:40:00.000Z', 'Panel output dropped under cloud. Pump still turning slowly.', '2026-12-14T10:05:00.000Z'),
+    pumpStatus('bh-nawoitorong', 'low_power', 3.5, '2026-12-14T09:40:00.000Z', 'Solar borehole on low power. Simulated sample.', '2026-12-14T10:05:00.000Z'),
+    pumpStatus('pump-napetet', 'off', 0, '2026-12-13T16:00:00.000Z', 'Diesel set shut down overnight. Fuel drum not yet checked.', '2026-12-14T06:40:00.000Z'),
+    pumpStatus('bh-napetet', 'off', 0, '2026-12-13T16:00:00.000Z', 'Diesel borehole off. Simulated sample.', '2026-12-14T06:40:00.000Z'),
+  ];
+}
+
+function buildSmsReports(): SmsReport[] {
+  return [
+    {
+      id: 'sms-sample-napetet',
+      reference: 'SMS-SAMP01',
+      body: 'LEAK NAPETET',
+      keyword: 'leak',
+      locationText: 'napetet',
+      zoneId: 'zone-napetet',
+      assetId: null,
+      latitude: 3.1315,
+      longitude: 35.574,
+      senderHash: 'sample-sms-hash-not-a-real-number-111',
+      senderLast3: senderLast3('254700000111'),
+      receivedAt: '2026-12-14T06:12:00.000Z',
+      status: 'pending',
+      faultId: null,
+      reviewNotes: '',
+      updatedAt: '2026-12-14T06:12:00.000Z',
+    },
+    {
+      id: 'sms-sample-kanamkemer',
+      reference: 'SMS-SAMP02',
+      body: 'HAKUNA MAJI KANAMKEMER near school',
+      keyword: 'no_supply',
+      locationText: 'kanamkemer near school',
+      zoneId: 'zone-kanamkemer',
+      assetId: null,
+      latitude: 3.101,
+      longitude: 35.589,
+      senderHash: 'sample-sms-hash-not-a-real-number-222',
+      senderLast3: senderLast3('254700000222'),
+      receivedAt: '2026-12-14T07:40:00.000Z',
+      status: 'pending',
+      faultId: null,
+      reviewNotes: '',
+      updatedAt: '2026-12-14T07:40:00.000Z',
+    },
+  ];
+}
+
+function payment(
+  id: string,
+  assetId: string,
+  zoneId: string,
+  mpesaCode: string,
+  amountKes: number,
+  paidOn: string,
+  purpose: PaymentLog['purpose'],
+): PaymentLog {
+  return {
+    id,
+    assetId,
+    zoneId,
+    mpesaCode,
+    amountKes,
+    paidOn,
+    purpose,
+    notes: 'Sample M-Pesa reference. Not a live Safaricom transaction.',
+    updatedAt: `${paidOn}T10:00:00.000Z`,
+  };
+}
+
+function buildPayments(): PaymentLog[] {
+  return [
+    payment('pay-sample-1', 'kiosk-central', 'zone-central', 'SMPL000001', 50, '2026-12-14', 'water_sales'),
+    payment('pay-sample-2', 'kiosk-central', 'zone-central', 'SMPL000002', 1500, '2026-12-14', 'bill'),
+    payment('pay-sample-3', 'kiosk-kanamkemer', 'zone-kanamkemer', 'SMPL000003', 40, '2026-12-14', 'water_sales'),
+    payment('pay-sample-4', 'kiosk-napetet', 'zone-napetet', 'SMPL000004', 2500, '2026-12-13', 'connection'),
+    payment('pay-sample-5', 'kiosk-nakwamekwi', 'zone-nakwamekwi', 'SMPL000005', 80, '2026-12-13', 'water_sales'),
+    payment('pay-sample-6', 'kiosk-central', 'zone-central', 'SMPL000006', 60, '2026-11-28', 'water_sales'),
+    payment('pay-sample-7', 'kiosk-kanamkemer', 'zone-kanamkemer', 'SMPL000007', 900, '2026-11-20', 'bill'),
+  ];
+}
+
 export function buildSampleData(): SampleData {
   return {
     zones: buildZones(),
@@ -593,5 +728,8 @@ export function buildSampleData(): SampleData {
       ...monthBalances('2026-11', 18600, 8928),
     ],
     permits: buildPermits(),
+    pumpStatuses: buildPumpStatuses(),
+    smsReports: buildSmsReports(),
+    payments: buildPayments(),
   };
 }
