@@ -1,5 +1,5 @@
 import type { SyncChange } from '../sync/queue';
-import type { Asset, Fault, MonthlyBalance, Permit, ProductionLog, Zone } from '../types';
+import type { Asset, Fault, MonthlyBalance, PaymentLog, Permit, ProductionLog, PumpStatus, SmsReport, Zone } from '../types';
 
 export interface BackupFile {
   format: 'turkana-water-backup';
@@ -11,6 +11,9 @@ export interface BackupFile {
   productionLogs: ProductionLog[];
   balances: MonthlyBalance[];
   permits: Permit[];
+  pumpStatuses?: PumpStatus[];
+  smsReports?: SmsReport[];
+  payments?: PaymentLog[];
   outbox?: SyncChange[];
 }
 
@@ -25,6 +28,9 @@ export function serialiseBackup(data: Omit<BackupFile, 'format' | 'version' | 'e
     productionLogs: data.productionLogs,
     balances: data.balances,
     permits: data.permits,
+    pumpStatuses: data.pumpStatuses ?? [],
+    smsReports: data.smsReports ?? [],
+    payments: data.payments ?? [],
     outbox: data.outbox ?? [],
   };
   return JSON.stringify(file, null, 2);
@@ -53,6 +59,9 @@ export function parseBackup(text: string): BackupFile {
     productionLogs: data.productionLogs as ProductionLog[],
     balances: data.balances as MonthlyBalance[],
     permits: data.permits as Permit[],
+    pumpStatuses: Array.isArray(data.pumpStatuses) ? data.pumpStatuses : [],
+    smsReports: Array.isArray(data.smsReports) ? data.smsReports : [],
+    payments: Array.isArray(data.payments) ? data.payments : [],
     outbox: Array.isArray(data.outbox) ? data.outbox : [],
   };
 }

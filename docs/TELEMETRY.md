@@ -8,6 +8,7 @@ The Monitoring screen is for managers. It is **simulated sample data** for the l
 - Flow at the central borehole, in cubic metres per hour, with a morning and evening rise.
 - Pressure at the Kanamkemer inlet. During the 14:00 hour in East Africa Time the sample pressure drops, standing in for the example burst.
 - Pump on or off, borehole water level, chlorine residual at Napetet, and whether the Napetet generator is running.
+- A separate **Pumps** panel shows hand-entered or simulated pump status (`running`, `low_power`, `off`, `fault`). Field staff update that status on the map. A later `TelemetryAdapter` pull of `pump_status` readings can feed the same records: 1 maps to running, a fraction to low power, 0 to off.
 - One pressure sensor at Napetet that stopped reporting. It shows as stale.
 
 Thresholds are low, high and critical. An alarm can be acknowledged, and **Make a work order** opens a fault for that asset. Trends cover 24 hours, 7 days and 30 days. On the map, an asset with a sensor is coloured by its state, and the label shows the latest simulated value.

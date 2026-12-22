@@ -3,7 +3,7 @@ import type { BackupFile } from '../io/backup';
 import { enqueueChange, type EntityName } from '../sync/queue';
 import { runSerial } from '../sync/serial';
 import { flushOutbox } from '../sync/engine';
-import type { Asset, Fault, MonthlyBalance, Permit, ProductionLog } from '../types';
+import type { Asset, Fault, MonthlyBalance, PaymentLog, Permit, ProductionLog, PumpStatus, SmsReport } from '../types';
 import { db } from './db';
 
 async function saveRow<T extends { id: string }>(entity: EntityName, table: Table<T, string>, row: T): Promise<void> {
@@ -107,6 +107,22 @@ export function savePermit(permit: Permit): Promise<void> {
   return saveRow('permit', db.permits, permit);
 }
 
+export function savePumpStatus(row: PumpStatus): Promise<void> {
+  return saveRow('pumpStatus', db.pumpStatuses, row);
+}
+
+export function saveSmsReport(row: SmsReport): Promise<void> {
+  return saveRow('smsReport', db.smsReports, row);
+}
+
+export function savePayment(row: PaymentLog): Promise<void> {
+  return saveRow('payment', db.payments, row);
+}
+
+export function removePayment(id: string): Promise<void> {
+  return deleteRow('payment', db.payments, id);
+}
+
 export function removePermit(id: string): Promise<void> {
   return deleteRow('permit', db.permits, id);
 }
@@ -167,13 +183,16 @@ export async function importAssets(assets: Asset[]): Promise<void> {
 
 export async function replaceAll(data: BackupFile): Promise<void> {
   await runSerial(async () => {
-    await db.transaction('rw', [db.zones, db.assets, db.faults, db.productionLogs, db.balances, db.permits, db.outbox, db.meta], async () => {
+    await db.transaction('rw', [db.zones, db.assets, db.faults, db.productionLogs, db.balances, db.permits, db.pumpStatuses, db.smsReports, db.payments, db.outbox, db.meta], async () => {
       await db.zones.clear();
       await db.assets.clear();
       await db.faults.clear();
       await db.productionLogs.clear();
       await db.balances.clear();
       await db.permits.clear();
+      await db.pumpStatuses.clear();
+      await db.smsReports.clear();
+      await db.payments.clear();
       await db.outbox.clear();
       if (data.zones.length) await db.zones.bulkAdd(data.zones);
       if (data.assets.length) await db.assets.bulkAdd(data.assets);
@@ -181,6 +200,9 @@ export async function replaceAll(data: BackupFile): Promise<void> {
       if (data.productionLogs.length) await db.productionLogs.bulkAdd(data.productionLogs);
       if (data.balances.length) await db.balances.bulkAdd(data.balances);
       if (data.permits.length) await db.permits.bulkAdd(data.permits);
+      if (data.pumpStatuses?.length) await db.pumpStatuses.bulkAdd(data.pumpStatuses);
+      if (data.smsReports?.length) await db.smsReports.bulkAdd(data.smsReports);
+      if (data.payments?.length) await db.payments.bulkAdd(data.payments);
       if (data.outbox?.length) await db.outbox.bulkAdd(data.outbox);
       await db.meta.put({ key: 'seeded', value: '1' });
       await db.meta.put({ key: 'importedAt', value: new Date().toISOString() });

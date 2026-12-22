@@ -53,6 +53,9 @@ export const FAULT_STATUS_LABEL: Record<FaultStatus, string> = {
   closed: 'Closed',
 };
 
+export { PUMP_STATUS_COLOUR, PUMP_STATUS_LABEL } from './domain/pumps';
+export { PAYMENT_PURPOSE_LABEL } from './domain/payments';
+
 export const ENERGY_LABEL: Record<EnergySource, string> = {
   solar: 'Solar',
   grid: 'Grid',

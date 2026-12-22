@@ -34,7 +34,9 @@ Stay in English unless the room asks for Kiswahili. Keep the phone in portrait.
 
 **3:50 — Permits.** Open **Permits**. Show Napetet as expired, and Nawoitorong as above its permitted daily rate. Warnings also appear when a permit is inside 90 days of expiry, or when abstraction reaches 80% of the permitted rate.
 
-**4:30 — Dashboard, then stop.** Open **Home** (the dashboard). Active faults, average time to close, the November NRW figure, the production bars, and the permit alerts are on one screen. The monitoring card is simulated sensor data, not a live feed. If there is a spare minute, open **Monitoring** and show the central tank alarm, then **Monthly report** for November 2026 and Print or save PDF. Drinking-water quality and the metering ratio are marked “not recorded” on purpose.
+**4:30 — Dashboard, then stop.** Open **Home** (the dashboard). Active faults, average time to close, the November NRW figure, the production bars, and the permit alerts are on one screen. The monitoring card is simulated sensor data, not a live feed. If there is a spare minute, open **Monitoring** and show the central tank alarm and the **Pumps** panel (Nakwamekwi BH2 is faulty, Napetet is off). Then **Monthly report** for November 2026 and Print or save PDF. Drinking-water quality and the metering ratio are marked “not recorded” on purpose.
+
+**If you have another two minutes — pumps, SMS, M-Pesa.** Stay as Field, open **Map**, tap **Nakwamekwi BH1 pump**, and change the pump status. The marker colour follows running (green), low power (amber), off (grey) or fault (red). Switch to Manager, open **SMS inbox**, and use the simulator to receive `VUJA NAPETET`. Approve it. Then open **M-Pesa**, log `SMPL000099` at Lodwar Central kiosk, and show the daily totals. Say that none of this is a live inverter, a live short code, or a Safaricom Daraja connection. See [SMS.md](SMS.md) and [PAYMENTS.md](PAYMENTS.md).
 
 **If you are showing the network editor:** stay as Manager, open **Map**, and press **Edit network**. Draw or type a short pipe, add a valve, and say the change stays on the phone and can be undone. Switch back to Field and show that those tools are gone. Field staff can still report a fault.
 
@@ -58,7 +60,8 @@ Do not put customer names, account numbers, national ID numbers or staff names i
 
 - With no Supabase settings, the pilot stores data on the phone and does not send records to a server. If the second banner is visible, the phone is syncing the Lodwar sample to the sample project and still must not receive real records.
 - It does not ask for personal data. Photos are redrawn on the phone so the camera’s location tag is dropped. The fault location is the one the user confirms.
-- The Field / Manager switch is not an account. Anyone who can open the phone can change it. A Supabase sign-in, when configured, is the account. Field staff can edit their own faults and readings. Managers can edit the rest.
+- The Field / Manager switch is not an account. Anyone who can open the phone can change it. A Supabase sign-in, when configured, is the account. Field staff can edit their own faults and readings, can add or update pump status, and can log M-Pesa references. Managers can edit the rest, including the SMS inbox.
+- SMS reports keep a hash of the sender and the last three digits only. Do not write a full phone number into a fault note.
 - Kenya’s Data Protection Act 2019 still applies once real utility data is on the device or on a server. TUWASCO is the organisation that decides the lawful basis.
 - Do not load real records until there is a data processing agreement and a chosen region. [BACKEND.md](BACKEND.md) covers the free project, the secrets, and the option to self-host later. Do not turn a live database on in the room.
 - Before a demo with real records, agree who may see the phone and how the backup file will be stored. A backup is a full copy of the operational data.

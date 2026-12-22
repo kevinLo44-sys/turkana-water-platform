@@ -6,9 +6,10 @@ import { saveFault } from '../db/actions';
 import { useRole } from '../hooks/useRole';
 import { useTitle } from '../hooks/useTitle';
 import { createId } from '../lib/id';
-import { formatDateTime } from '../lib/format';
+import { formatDateTime, formatDuration } from '../lib/format';
 import type { AlarmState } from '../domain/alarms';
 import type { Fault } from '../types';
+import { countPumpStatuses, downPumps, hoursDown, PUMP_STATUS_LABEL, pumpStatusFromReading } from '../domain/pumps';
 import { importTelemetryCsv, TELEMETRY_TEMPLATE } from '../telemetry/csv';
 import { useTelemetry, type SensorView } from '../telemetry/useTelemetry';
 import { downloadText, readTextFile } from '../lib/download';
@@ -24,12 +25,13 @@ const STATE_LABEL: Record<AlarmState, string> = {
 export function MonitoringPage() {
   const [role] = useRole();
   const assets = useLiveQuery(() => db.assets.toArray(), []);
+  const pumpStatuses = useLiveQuery(() => db.pumpStatuses.toArray(), []);
   const { ready, views, readings } = useTelemetry(assets);
   const [hours, setHours] = useState<24 | 168 | 720>(24);
   const [message, setMessage] = useState('');
   useTitle('Monitoring');
   if (role !== 'manager') return <Navigate to="/map" replace />;
-  if (!ready || !assets) return <p className="muted">Loading simulated monitoring…</p>;
+  if (!ready || !assets || !pumpStatuses) return <p className="muted">Loading simulated monitoring…</p>;
 
   const alarms = views.filter((view) => view.state !== 'ok');
   const active = alarms.filter((view) => !view.acknowledged);
@@ -47,6 +49,7 @@ export function MonitoringPage() {
         <article className="stat"><p>Acknowledged</p><strong>{alarms.length - active.length}</strong></article>
         <article className="stat"><p>Sensors</p><strong>{views.length}</strong></article>
       </div>
+      <PumpsPanel assets={assets} rows={pumpStatuses.filter((row) => assets.find((asset) => asset.id === row.assetId)?.type === 'pump')} views={views} />
       <section className="card" data-testid="live-sensors">
         <h2>Live sensors</h2>
         <div className="sensor-grid">
@@ -124,6 +127,52 @@ export function MonitoringPage() {
         <p><Link to="/map">Show sensors on the map</Link></p>
       </section>
     </div>
+  );
+}
+
+function PumpsPanel({
+  assets,
+  rows,
+  views,
+}: {
+  assets: Array<{ id: string; name: string }>;
+  rows: Array<{ assetId: string; status: keyof typeof PUMP_STATUS_LABEL; statusSince: string; source: string; hoursRunToday: number | null }>;
+  views: SensorView[];
+}) {
+  const counts = countPumpStatuses(rows as Parameters<typeof countPumpStatuses>[0]);
+  const down = downPumps(rows as Parameters<typeof downPumps>[0]);
+  const nameOf = (id: string) => assets.find((asset) => asset.id === id)?.name ?? id;
+  const telemetry = views.filter((view) => view.sensor.kind === 'pump_status');
+  return (
+    <section className="card" data-testid="pumps-panel">
+      <h2>Pumps</h2>
+      <p className="hint">Hand-entered and simulated sample statuses. A later telemetry feed can update the same records from a <code>pump_status</code> reading.</p>
+      <div className="stat-grid">
+        {(Object.keys(counts) as Array<keyof typeof counts>).map((status) => (
+          <article key={status} className="stat">
+            <p className="stat-label">{PUMP_STATUS_LABEL[status]}</p>
+            <p className="stat-value">{counts[status]}</p>
+          </article>
+        ))}
+      </div>
+      <h3>Off or faulty, longest down first</h3>
+      <ul className="plain-list">
+        {down.length === 0 ? <li className="empty">No pumps are off or faulty.</li> : null}
+        {down.map((row) => (
+          <li key={row.assetId} className="queue-item">
+            <strong>{nameOf(row.assetId)}</strong>
+            <span className="muted"> {PUMP_STATUS_LABEL[row.status]} · down {formatDuration(hoursDown(row.statusSince))} · {row.source === 'simulated' ? 'simulated sample' : row.source}</span>
+          </li>
+        ))}
+      </ul>
+      {telemetry.length ? (
+        <p className="hint">
+          TelemetryAdapter pump_status:{' '}
+          {telemetry.map((view) => `${view.sensor.name} ${view.latest ? PUMP_STATUS_LABEL[pumpStatusFromReading(view.latest.value)] : 'no reading'}`).join(' · ')}
+          . Simulated sample.
+        </p>
+      ) : null}
+    </section>
   );
 }
 

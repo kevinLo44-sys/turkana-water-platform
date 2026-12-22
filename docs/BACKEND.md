@@ -46,7 +46,7 @@ The seed creates three sample accounts. The password for each is `sample-passwor
 | field1@sample.invalid | field_staff |
 | field2@sample.invalid | field_staff |
 
-A manager can read and edit every row. Field staff can read every row, and can create and edit only the faults and production readings they created. Anonymous requests get nothing. Deletes are soft (`deleted_at`). `updated_at` decides which copy wins when two phones edit the same record.
+A manager can read and edit every row. Field staff can read every row, and can create and edit only the faults, production readings and payments they created. Field staff can add and update pump status records. Only managers can approve, merge or reject SMS reports. Anonymous requests get nothing. Deletes are soft (`deleted_at`). `updated_at` decides which copy wins when two phones edit the same record.
 
 Photos go in the private Storage bucket `fault-photos`, not in the fault row.
 

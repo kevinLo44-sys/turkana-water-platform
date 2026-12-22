@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { AssetMap, type MapLayers } from '../components/AssetMap';
+import { PumpStatusForm } from '../components/PumpStatusForm';
 import { Field, Pill } from '../components/ui';
 import { db } from '../db/db';
 import { importAssets, removeAsset, saveAsset } from '../db/actions';
@@ -14,12 +15,13 @@ import { rememberEdit, undoLastEdit } from '../db/history';
 import { snapLineEnds, splitLine } from '../domain/network';
 import { useTelemetry } from '../telemetry/useTelemetry';
 import { assetsToCsv, assetsToGeoJSON, importAssetsFromText } from '../io/transfer';
+import { isPumpAsset, PUMP_STATUS_COLOUR, PUMP_STATUS_LABEL } from '../domain/pumps';
 import { ASSET_COLOUR, ASSET_STATUS_LABEL, ASSET_TYPE_LABEL, ATTRIBUTE_FIELDS, ATTRIBUTE_LABELS } from '../labels';
 import { downloadText, readTextFile } from '../lib/download';
 import { formatAttribute, formatLength, zoneName } from '../lib/format';
 import { readPosition } from '../lib/geoLocate';
 import { createId } from '../lib/id';
-import type { Asset, AssetStatus, AssetType, LngLat } from '../types';
+import type { Asset, AssetStatus, AssetType, LngLat, PumpStatus } from '../types';
 
 const LAYER_KEY = 'twp-layers';
 const DEFAULT_LAYERS: MapLayers = {
@@ -106,6 +108,8 @@ function fromDraft(draft: AssetDraft): Asset {
 export function MapPage() {
   const assets = useLiveQuery(() => db.assets.toArray(), []);
   const zones = useLiveQuery(() => db.zones.toArray(), []);
+  const pumpStatuses = useLiveQuery(() => db.pumpStatuses.toArray(), []);
+  const smsReports = useLiveQuery(() => db.smsReports.toArray(), []);
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -259,7 +263,18 @@ export function MapPage() {
       .sort((a, b) => a.name.localeCompare(b.name, 'en-GB'));
   }, [assets, query]);
 
-  if (!assets || !zones) return <p className="muted map-loading">Loading the map…</p>;
+  if (!assets || !zones || !pumpStatuses || !smsReports) return <p className="muted map-loading">Loading the map…</p>;
+
+  const pumpColours = Object.fromEntries(
+    pumpStatuses
+      .filter((row) => {
+        const asset = assets.find((item) => item.id === row.assetId);
+        return asset && (asset.type === 'pump' || asset.type === 'borehole');
+      })
+      .map((row) => [row.assetId, PUMP_STATUS_COLOUR[row.status]]),
+  );
+  const pendingSms = smsReports.filter((report) => report.status === 'pending');
+  const selectedPump = selected ? pumpStatuses.find((row) => row.assetId === selected.id) ?? null : null;
 
   const sheet = choosing ? (
     <div>
@@ -427,6 +442,8 @@ export function MapPage() {
       } : undefined}
       onDelete={role === 'manager' ? () => void onDelete(selected) : undefined}
       onFault={() => navigate(`/faults?asset=${selected.id}`)}
+      pumpStatus={selectedPump}
+      onPumpSaved={setMessage}
     />
   ) : null;
 
@@ -443,6 +460,7 @@ export function MapPage() {
               ['tanks', 'Tanks', ASSET_COLOUR.tank],
               ['valves', 'Valves', ASSET_COLOUR.valve],
               ['meters', 'Meters', ASSET_COLOUR.meter],
+              ['kiosks', 'Kiosks', ASSET_COLOUR.kiosk],
             ] as const
           ).map(([key, label, colour]) => (
             <button key={key} type="button" className={layers[key] ? 'chip on' : 'chip'} aria-pressed={layers[key]} onClick={() => toggleLayer(key)}>
@@ -572,6 +590,9 @@ export function MapPage() {
             tileUrl={tileUrl}
             editing={editing}
             badges={badges}
+            pumpColours={pumpColours}
+            pendingSms={pendingSms}
+            onSelectSms={(id) => navigate(role === 'manager' ? `/sms?id=${id}` : '/map')}
             nodes={(assets ?? []).flatMap((asset) => (asset.geometry.type === 'Point' ? [asset.geometry.coordinates] : []))}
             onDrawn={(kind, points) => {
               const first = points[0];
@@ -648,6 +669,8 @@ function AssetDetail({
   onEdit,
   onDelete,
   onFault,
+  pumpStatus,
+  onPumpSaved,
 }: {
   asset: Asset;
   zone: string;
@@ -655,6 +678,8 @@ function AssetDetail({
   onEdit?: () => void;
   onDelete?: () => void;
   onFault: () => void;
+  pumpStatus: PumpStatus | null;
+  onPumpSaved: (message: string) => void;
 }) {
   const point = asset.geometry.type === 'Point' ? asset.geometry.coordinates : null;
   return (
@@ -668,7 +693,9 @@ function AssetDetail({
       <p className="pill-row">
         <Pill tone="info">{ASSET_TYPE_LABEL[asset.type]}</Pill>
         <Pill tone={asset.status === 'out_of_service' ? 'critical' : asset.status === 'in_service' ? 'ok' : 'warning'}>{ASSET_STATUS_LABEL[asset.status]}</Pill>
+        {pumpStatus ? <Pill tone={pumpStatus.status === 'running' ? 'ok' : pumpStatus.status === 'low_power' ? 'warning' : 'critical'}>{PUMP_STATUS_LABEL[pumpStatus.status]}</Pill> : null}
       </p>
+      {pumpStatus?.source === 'simulated' ? <p className="hint">Simulated sample pump status.</p> : null}
       <dl className="facts">
         <div>
           <dt>Zone</dt>
@@ -697,6 +724,7 @@ function AssetDetail({
           ))}
       </dl>
       {asset.notes ? <p>{asset.notes}</p> : null}
+      {isPumpAsset(asset) ? <PumpStatusForm asset={asset} current={pumpStatus} onSaved={onPumpSaved} /> : null}
       <div className="row">
         {onEdit ? (
           <button type="button" className="btn btn-primary" onClick={onEdit}>

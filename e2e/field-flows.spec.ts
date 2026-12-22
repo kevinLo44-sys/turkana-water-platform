@@ -11,7 +11,8 @@ test('reports a fault while offline, then clears the queue on reconnect', async 
   await page.getByLabel('Latitude').fill('3.128');
   await page.getByLabel('Longitude').fill('35.578');
   await page.getByRole('button', { name: 'Save fault' }).click();
-  await expect(page.getByText('Offline leak beside the Napetet tank during the night patrol.')).toBeVisible();
+  await expect(page.getByRole('status')).toHaveText('Fault saved on this device.');
+  await expect(page.getByLabel('Description')).toHaveValue('Offline leak beside the Napetet tank during the night patrol.');
 
   await page.getByRole('link', { name: 'More' }).click();
   await expect(page.getByText('pending create fault')).toBeVisible();

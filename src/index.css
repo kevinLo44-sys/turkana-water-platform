@@ -436,6 +436,7 @@ code { font-size: 0.85em; }
 .offline-maps { display: flex; flex-direction: column; gap: 8px; padding: 8px; background: var(--ochre-soft); border-radius: 12px; max-height: 46vh; overflow: auto; }
 .report-sheet { background: white; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .report-banner { margin-bottom: 12px; }
+.pump-form { margin-top: 12px; display: grid; gap: 10px; }
 .confirm-clear { margin-top: 12px; padding: 12px; border: 1px solid var(--danger); border-radius: 12px; background: var(--danger-soft); }
 caption { text-align: left; font-weight: 650; margin-bottom: 6px; }
 

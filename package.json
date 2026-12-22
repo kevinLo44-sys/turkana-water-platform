@@ -12,7 +12,8 @@
     "test:e2e": "playwright test",
     "test:e2e:sync": "playwright test -c playwright.sync.config.ts",
     "test:rls": "vitest run --config vitest.rls.config.ts",
-    "db:seed-sql": "tsx scripts/generate-seed.ts"
+    "db:seed-sql": "tsx scripts/generate-seed.ts",
+    "sms:simulate": "tsx scripts/simulate-sms.ts"
   },
   "engines": {
     "node": ">=20"

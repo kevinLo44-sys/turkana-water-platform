@@ -1,4 +1,4 @@
-import type { Asset, Fault, MonthlyBalance, Permit, ProductionLog, Zone } from '../types';
+import type { Asset, Fault, MonthlyBalance, PaymentLog, Permit, ProductionLog, PumpStatus, SmsReport, Zone } from '../types';
 import type { RemoteRow } from './remote';
 
 export function zoneToRow(zone: Zone): Record<string, unknown> {
@@ -78,6 +78,57 @@ export function permitToRow(permit: Permit): Record<string, unknown> {
     expiry_date: permit.expiryDate,
     notes: permit.notes,
     updated_at: permit.updatedAt,
+  };
+}
+
+export function pumpStatusToRow(row: PumpStatus): Record<string, unknown> {
+  return {
+    id: row.id,
+    asset_id: row.assetId,
+    status: row.status,
+    panel_notes: row.panelNotes,
+    hours_run_today: row.hoursRunToday,
+    last_checked_by: row.lastCheckedBy,
+    last_checked_at: row.lastCheckedAt,
+    status_since: row.statusSince,
+    source: row.source,
+    notes: row.notes,
+    updated_at: row.updatedAt,
+  };
+}
+
+export function smsReportToRow(row: SmsReport): Record<string, unknown> {
+  return {
+    id: row.id,
+    reference: row.reference,
+    body: row.body,
+    keyword: row.keyword,
+    location_text: row.locationText,
+    zone_id: row.zoneId,
+    asset_id: row.assetId,
+    latitude: row.latitude,
+    longitude: row.longitude,
+    sender_hash: row.senderHash,
+    sender_last3: row.senderLast3,
+    received_at: row.receivedAt,
+    status: row.status,
+    fault_id: row.faultId,
+    review_notes: row.reviewNotes,
+    updated_at: row.updatedAt,
+  };
+}
+
+export function paymentToRow(row: PaymentLog): Record<string, unknown> {
+  return {
+    id: row.id,
+    asset_id: row.assetId,
+    zone_id: row.zoneId,
+    mpesa_code: row.mpesaCode,
+    amount_kes: row.amountKes,
+    paid_on: row.paidOn,
+    purpose: row.purpose,
+    notes: row.notes,
+    updated_at: row.updatedAt,
   };
 }
 
@@ -162,6 +213,57 @@ export function rowToPermit(row: RemoteRow): Permit {
     permittedDailyM3: Number(row.permitted_daily_m3),
     issuedDate: String(row.issued_date).slice(0, 10),
     expiryDate: String(row.expiry_date).slice(0, 10),
+    notes: String(row.notes ?? ''),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function rowToPumpStatus(row: RemoteRow): PumpStatus {
+  return {
+    id: String(row.id),
+    assetId: String(row.asset_id),
+    status: row.status as PumpStatus['status'],
+    panelNotes: String(row.panel_notes ?? ''),
+    hoursRunToday: row.hours_run_today == null ? null : Number(row.hours_run_today),
+    lastCheckedBy: String(row.last_checked_by ?? ''),
+    lastCheckedAt: row.last_checked_at ? String(row.last_checked_at) : null,
+    statusSince: String(row.status_since ?? row.updated_at),
+    source: (row.source as PumpStatus['source']) ?? 'manual',
+    notes: String(row.notes ?? ''),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function rowToSmsReport(row: RemoteRow): SmsReport {
+  return {
+    id: String(row.id),
+    reference: String(row.reference ?? ''),
+    body: String(row.body ?? ''),
+    keyword: row.keyword ? (row.keyword as SmsReport['keyword']) : null,
+    locationText: String(row.location_text ?? ''),
+    zoneId: row.zone_id ? String(row.zone_id) : null,
+    assetId: row.asset_id ? String(row.asset_id) : null,
+    latitude: Number(row.latitude),
+    longitude: Number(row.longitude),
+    senderHash: String(row.sender_hash ?? ''),
+    senderLast3: String(row.sender_last3 ?? ''),
+    receivedAt: String(row.received_at),
+    status: row.status as SmsReport['status'],
+    faultId: row.fault_id ? String(row.fault_id) : null,
+    reviewNotes: String(row.review_notes ?? ''),
+    updatedAt: String(row.updated_at),
+  };
+}
+
+export function rowToPayment(row: RemoteRow): PaymentLog {
+  return {
+    id: String(row.id),
+    assetId: row.asset_id ? String(row.asset_id) : null,
+    zoneId: row.zone_id ? String(row.zone_id) : null,
+    mpesaCode: String(row.mpesa_code ?? ''),
+    amountKes: Number(row.amount_kes),
+    paidOn: String(row.paid_on).slice(0, 10),
+    purpose: row.purpose as PaymentLog['purpose'],
     notes: String(row.notes ?? ''),
     updatedAt: String(row.updated_at),
   };

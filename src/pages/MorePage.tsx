@@ -29,6 +29,9 @@ export function MorePage() {
   const productionLogs = useLiveQuery(() => db.productionLogs.toArray(), []);
   const balances = useLiveQuery(() => db.balances.toArray(), []);
   const permits = useLiveQuery(() => db.permits.toArray(), []);
+  const pumpStatuses = useLiveQuery(() => db.pumpStatuses.toArray(), []);
+  const smsReports = useLiveQuery(() => db.smsReports.toArray(), []);
+  const payments = useLiveQuery(() => db.payments.toArray(), []);
   const outbox = useLiveQuery(() => db.outbox.toArray(), []);
   const conflicts = useLiveQuery(() => db.conflicts.orderBy('at').reverse().toArray(), []);
   const lastSynced = useLiveQuery(() => db.meta.get('lastFlushAt'), []);
@@ -41,7 +44,7 @@ export function MorePage() {
   const permitFile = useRef<HTMLInputElement>(null);
   useTitle('Data tools');
 
-  const ready = assets && zones && faults && productionLogs && balances && permits;
+  const ready = assets && zones && faults && productionLogs && balances && permits && pumpStatuses && smsReports && payments;
   const sources = (assets ?? []).filter((asset) => asset.type === 'borehole').map((asset) => ({ id: asset.id, name: asset.name }));
 
   async function onTable(event: ChangeEvent<HTMLInputElement>, kind: 'production' | 'permits') {
@@ -77,6 +80,9 @@ export function MorePage() {
         {role === 'manager' ? <Link to="/dashboard">Dashboard</Link> : null}
         {role === 'manager' ? <Link to="/report">Monthly report</Link> : null}
         <Link to="/map">Asset map</Link>
+        <Link to="/payments">M-Pesa log</Link>
+        {role === 'manager' ? <Link to="/sms">SMS inbox</Link> : null}
+        {role === 'manager' ? <Link to="/monitoring">Monitoring</Link> : null}
       </nav>
       {sync.mode === 'remote' ? (
         <section className="card" data-testid="sync-status">
@@ -155,7 +161,7 @@ export function MorePage() {
               if (!ready) return;
               downloadText(
                 'turkana-water-backup.json',
-                serialiseBackup({ zones, assets, faults, productionLogs, balances, permits, outbox: outbox ?? [] }),
+                serialiseBackup({ zones, assets, faults, productionLogs, balances, permits, pumpStatuses: pumpStatuses ?? [], smsReports: smsReports ?? [], payments: payments ?? [], outbox: outbox ?? [] }),
                 'application/json',
               );
             }}
@@ -302,7 +308,7 @@ export function MorePage() {
         <p>
           Kenya’s Data Protection Act 2019 still applies once real utility data is used. Agree the lawful basis, and any processor for a future hosted database, with {UTILITY_SHORT} before loading live records.
         </p>
-        <p className="muted">Not in this pilot: customer billing, laboratory water-quality results, staff accounts, and a shared server.</p>
+        <p className="muted">Not in this pilot: customer billing, a live SMS gateway, Safaricom Daraja, laboratory water-quality results, staff accounts, and a shared server.</p>
       </section>
       {message ? <p className="toast" role="status">{message}</p> : null}
     </div>

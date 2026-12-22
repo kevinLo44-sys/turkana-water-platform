@@ -7,14 +7,20 @@ import {
   assetToRow,
   balanceToRow,
   faultToRow,
+  paymentToRow,
   permitToRow,
   productionToRow,
+  pumpStatusToRow,
   rowToAsset,
   rowToBalance,
   rowToFault,
+  rowToPayment,
   rowToPermit,
   rowToProduction,
+  rowToPumpStatus,
+  rowToSmsReport,
   rowToZone,
+  smsReportToRow,
   zoneToRow,
 } from './rows';
 
@@ -135,6 +141,12 @@ function rowFor(entity: EntityName, record: Record<string, unknown>): Record<str
       return balanceToRow(record as unknown as Parameters<typeof balanceToRow>[0]);
     case 'permit':
       return permitToRow(record as unknown as Parameters<typeof permitToRow>[0]);
+    case 'pumpStatus':
+      return pumpStatusToRow(record as unknown as Parameters<typeof pumpStatusToRow>[0]);
+    case 'smsReport':
+      return smsReportToRow(record as unknown as Parameters<typeof smsReportToRow>[0]);
+    case 'payment':
+      return paymentToRow(record as unknown as Parameters<typeof paymentToRow>[0]);
     default:
       return { id: String(record.id) };
   }
@@ -158,6 +170,12 @@ async function payloadFromRow(remote: SyncRemote, entity: EntityName, row: Remot
       return rowToBalance(row);
     case 'permit':
       return rowToPermit(row);
+    case 'pumpStatus':
+      return rowToPumpStatus(row);
+    case 'smsReport':
+      return rowToSmsReport(row);
+    case 'payment':
+      return rowToPayment(row);
     default:
       return null;
   }

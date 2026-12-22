@@ -5,7 +5,7 @@ import 'leaflet/dist/leaflet.css';
 import { ASSET_COLOUR } from '../labels';
 import { createCachedTileLayer } from '../map/cachedTileLayer';
 import { NetworkDraw } from './NetworkDraw';
-import type { Asset, AssetType, LngLat, Zone } from '../types';
+import type { Asset, AssetType, LngLat, SmsReport, Zone } from '../types';
 
 export interface MapLayers {
   zones: boolean;
@@ -123,6 +123,9 @@ export function AssetMap({
   onMapClick,
   onTileProblem,
   badges = {},
+  pumpColours = {},
+  pendingSms = [],
+  onSelectSms,
 }: {
   zones: Zone[];
   assets: Asset[];
@@ -138,6 +141,9 @@ export function AssetMap({
   onMapClick: (point: LngLat) => void;
   onTileProblem: (problem: boolean) => void;
   badges?: Record<string, string>;
+  pumpColours?: Record<string, string>;
+  pendingSms?: SmsReport[];
+  onSelectSms?: (id: string) => void;
 }) {
   const lines = assets.filter((asset) => asset.type === 'pipe' && layers.pipes);
   const points = assets.filter((asset) => asset.type !== 'pipe' && layers[layerKey(asset.type)]);
@@ -204,7 +210,7 @@ export function AssetMap({
             pathOptions={{
               color: '#fffdf8',
               weight: asset.id === selectedId ? 3 : 2,
-              fillColor: badgeColour(badges[asset.id], asset.status === 'out_of_service' ? '#6d7471' : ASSET_COLOUR[asset.type]),
+              fillColor: pumpColours[asset.id] ?? badgeColour(badges[asset.id], asset.status === 'out_of_service' ? '#6d7471' : ASSET_COLOUR[asset.type]),
               fillOpacity: 1,
             }}
             eventHandlers={{
@@ -214,10 +220,26 @@ export function AssetMap({
               },
             }}
           >
-            <Tooltip>{badges[asset.id] ?? asset.name}</Tooltip>
+            <Tooltip>{pumpColours[asset.id] ? `${asset.name} · pump status` : (badges[asset.id] ?? asset.name)}</Tooltip>
           </CircleMarker>
         ) : null,
       )}
+      {pendingSms.map((report) => (
+        <CircleMarker
+          key={report.id}
+          center={[report.latitude, report.longitude]}
+          radius={9}
+          pathOptions={{ color: '#fffdf8', weight: 2, fillColor: '#9f1239', fillOpacity: 0.9, dashArray: '2 3' }}
+          eventHandlers={{
+            click: (event) => {
+              L.DomEvent.stopPropagation(event.originalEvent);
+              onSelectSms?.(report.id);
+            },
+          }}
+        >
+          <Tooltip>{`Pending SMS ${report.reference}: ${report.body}`}</Tooltip>
+        </CircleMarker>
+      ))}
       {draftPoints.length >= 2 ? (
         <Polyline positions={draftPoints.map(toLatLng)} pathOptions={{ color: '#b85a24', weight: 4, dashArray: '2 6' }} />
       ) : null}
